@@ -5,6 +5,7 @@ import android.graphics.Canvas
 import android.graphics.Color
 import android.graphics.LinearGradient
 import android.graphics.Paint
+import android.graphics.Path
 import android.graphics.Shader
 import android.opengl.GLES20
 import android.opengl.GLUtils
@@ -18,10 +19,11 @@ import kotlin.math.sin
 import kotlin.random.Random
 
 /**
- * Upgraded OpenGL ES 2.0 3D renderer with:
+ * Upgraded OpenGL ES 2.0 10D+ Ultra renderer with:
+ * - True inverse-transpose Normal Matrix for accurate shading on sculpted non-uniform anatomy
  * - Procedural high-detail 2D textures (tracks, train windows/doors, hazard stripes, skyscrapers)
- * - Blinn-Phong specular highlights + Fresnel rim lighting + atmospheric fog
- * - Smooth UV-spheres, capsules, cylinders, cones, and textured planes
+ * - Blinn-Phong specular highlights + clearcoat + subsurface skin scatter + Fresnel rim lighting
+ * - Smooth high-poly spheres, tapered capsules/limbs, 3D beveled torus rings, cylinders, cones
  */
 class GlPrimitives {
 
@@ -32,9 +34,11 @@ class GlPrimitives {
 
     private var uMvpMatrixLoc = 0
     private var uModelMatrixLoc = 0
+    private var uNormalMatrixLoc = 0
     private var uColorLoc = 0
     private var uEmissiveLoc = 0
     private var uSpecularLoc = 0
+    private var uSubsurfaceLoc = 0
     private var uLightDirLoc = 0
     private var uCamPosLoc = 0
     private var uFogColorLoc = 0
@@ -52,11 +56,15 @@ class GlPrimitives {
     private lateinit var sphereBuffer: FloatBuffer
     private lateinit var discBuffer: FloatBuffer
     private lateinit var quadBuffer: FloatBuffer
+    private lateinit var torusBuffer: FloatBuffer
+    private lateinit var capsuleBuffer: FloatBuffer
 
     private var cylinderVertexCount = 0
     private var coneVertexCount = 0
     private var sphereVertexCount = 0
     private var discVertexCount = 0
+    private var torusVertexCount = 0
+    private var capsuleVertexCount = 0
 
     // Procedural Textures
     var texWhite = 0; private set
@@ -65,8 +73,14 @@ class GlPrimitives {
     var texHazard = 0; private set
     var texBuilding = 0; private set
     var texGround = 0; private set
+    var texFabric = 0; private set
+    var texArmor = 0; private set
+    var texHair = 0; private set
+    var texAkatsukiCloak = 0; private set
 
     private val modelMatrix = FloatArray(16)
+    private val invModelMatrix = FloatArray(16)
+    private val normalMatrix = FloatArray(16)
     private val mvpMatrix = FloatArray(16)
 
     val viewMatrix = FloatArray(16)
@@ -93,9 +107,11 @@ class GlPrimitives {
 
         uMvpMatrixLoc = GLES20.glGetUniformLocation(programId, "uMvpMatrix")
         uModelMatrixLoc = GLES20.glGetUniformLocation(programId, "uModelMatrix")
+        uNormalMatrixLoc = GLES20.glGetUniformLocation(programId, "uNormalMatrix")
         uColorLoc = GLES20.glGetUniformLocation(programId, "uColor")
         uEmissiveLoc = GLES20.glGetUniformLocation(programId, "uEmissive")
         uSpecularLoc = GLES20.glGetUniformLocation(programId, "uSpecular")
+        uSubsurfaceLoc = GLES20.glGetUniformLocation(programId, "uSubsurface")
         uLightDirLoc = GLES20.glGetUniformLocation(programId, "uLightDir")
         uCamPosLoc = GLES20.glGetUniformLocation(programId, "uCamPos")
         uFogColorLoc = GLES20.glGetUniformLocation(programId, "uFogColor")
@@ -108,11 +124,13 @@ class GlPrimitives {
         uTexScaleLoc = GLES20.glGetUniformLocation(programId, "uTexScale")
 
         cubeBuffer = buildCubeBuffer()
-        cylinderBuffer = buildCylinderBuffer(18)
-        coneBuffer = buildConeBuffer(14)
-        sphereBuffer = buildSphereBuffer(10, 14)
-        discBuffer = buildDiscBuffer(18)
+        cylinderBuffer = buildCylinderBuffer(24)
+        coneBuffer = buildConeBuffer(18)
+        sphereBuffer = buildSphereBuffer(16, 22)
+        discBuffer = buildDiscBuffer(24)
         quadBuffer = buildTopQuadBuffer()
+        torusBuffer = buildTorusBuffer(28, 12, 0.5f, 0.085f)
+        capsuleBuffer = buildTaperedLimbBuffer(16, 8)
 
         texWhite = createWhiteTexture()
         texTrackBallast = createTrackBallastTexture()
@@ -120,6 +138,10 @@ class GlPrimitives {
         texHazard = createHazardTexture()
         texBuilding = createBuildingTexture()
         texGround = createGroundTexture()
+        texFabric = createFabricTexture()
+        texArmor = createArmorTexture()
+        texHair = createHairTexture()
+        texAkatsukiCloak = createAkatsukiCloakTexture()
     }
 
     fun beginFrame(
@@ -134,7 +156,7 @@ class GlPrimitives {
         fogR = fogRed
         fogG = fogGreen
         fogB = fogBlue
-        ambientBoost = if (isNight) 0.36f else 0.52f
+        ambientBoost = if (isNight) 0.38f else 0.52f
 
         GLES20.glUseProgram(programId)
         Matrix.multiplyMM(vpMatrix, 0, projMatrix, 0, viewMatrix, 0)
@@ -145,11 +167,11 @@ class GlPrimitives {
         GLES20.glUniform1f(uFogStartLoc, 48f)
         GLES20.glUniform1f(uFogEndLoc, 118f)
         GLES20.glUniform1f(uAmbientBoostLoc, ambientBoost)
-        GLES20.glUniform1f(uRimBoostLoc, if (isNight) 0.36f else 0.24f)
+        GLES20.glUniform1f(uRimBoostLoc, if (isNight) 0.36f else 0.25f)
         if (isNight) {
-            GLES20.glUniform3f(uBounceColorLoc, 0.14f, 0.24f, 0.42f)
+            GLES20.glUniform3f(uBounceColorLoc, 0.16f, 0.26f, 0.44f)
         } else {
-            GLES20.glUniform3f(uBounceColorLoc, 0.18f, 0.24f, 0.32f)
+            GLES20.glUniform3f(uBounceColorLoc, 0.20f, 0.26f, 0.34f)
         }
         GLES20.glUniform1i(uTextureLoc, 0)
         GLES20.glActiveTexture(GLES20.GL_TEXTURE0)
@@ -165,10 +187,11 @@ class GlPrimitives {
         specular: Float = 0.25f,
         textureId: Int = texWhite,
         texScaleU: Float = 1f,
-        texScaleV: Float = 1f
+        texScaleV: Float = 1f,
+        subsurface: Float = 0f
     ) {
         setupTransform(x, y, z, sx, sy, sz, rotX, rotY, rotZ)
-        drawBuffer(cubeBuffer, 36, r, g, b, a, emissive, specular, textureId, texScaleU, texScaleV)
+        drawBuffer(cubeBuffer, 36, r, g, b, a, emissive, specular, subsurface, textureId, texScaleU, texScaleV)
     }
 
     fun drawTexturedGround(
@@ -181,7 +204,7 @@ class GlPrimitives {
         specular: Float = 0.08f
     ) {
         setupTransform(x, y, z, sx, 1f, sz, 0f, 0f, 0f)
-        drawBuffer(quadBuffer, 6, r, g, b, 1f, 0f, specular, textureId, texScaleU, texScaleV)
+        drawBuffer(quadBuffer, 6, r, g, b, 1f, 0f, specular, 0f, textureId, texScaleU, texScaleV)
     }
 
     fun drawCylinder(
@@ -191,10 +214,45 @@ class GlPrimitives {
         a: Float = 1f,
         rotX: Float = 0f, rotY: Float = 0f, rotZ: Float = 0f,
         emissive: Float = 0f,
-        specular: Float = 0.40f
+        specular: Float = 0.40f,
+        subsurface: Float = 0f,
+        textureId: Int = texWhite,
+        texScaleU: Float = 1f,
+        texScaleV: Float = 1f
     ) {
         setupTransform(x, y, z, radiusX * 2f, height, radiusZ * 2f, rotX, rotY, rotZ)
-        drawBuffer(cylinderBuffer, cylinderVertexCount, r, g, b, a, emissive, specular, texWhite, 1f, 1f)
+        drawBuffer(cylinderBuffer, cylinderVertexCount, r, g, b, a, emissive, specular, subsurface, textureId, texScaleU, texScaleV)
+    }
+
+    fun drawTaperedLimb(
+        x: Float, y: Float, z: Float,
+        radiusX: Float, height: Float, radiusZ: Float = radiusX,
+        r: Float, g: Float, b: Float,
+        a: Float = 1f,
+        rotX: Float = 0f, rotY: Float = 0f, rotZ: Float = 0f,
+        emissive: Float = 0f,
+        specular: Float = 0.35f,
+        subsurface: Float = 0f,
+        textureId: Int = texWhite,
+        texScaleU: Float = 1f,
+        texScaleV: Float = 1f
+    ) {
+        setupTransform(x, y, z, radiusX * 2f, height, radiusZ * 2f, rotX, rotY, rotZ)
+        drawBuffer(capsuleBuffer, capsuleVertexCount, r, g, b, a, emissive, specular, subsurface, textureId, texScaleU, texScaleV)
+    }
+
+    fun drawTorus(
+        x: Float, y: Float, z: Float,
+        radius: Float,
+        r: Float, g: Float, b: Float,
+        a: Float = 1f,
+        rotX: Float = 0f, rotY: Float = 0f, rotZ: Float = 0f,
+        emissive: Float = 0f,
+        specular: Float = 0.70f,
+        scaleY: Float = 1f
+    ) {
+        setupTransform(x, y, z, radius * 2f, radius * 2f * scaleY, radius * 2f, rotX, rotY, rotZ)
+        drawBuffer(torusBuffer, torusVertexCount, r, g, b, a, emissive, specular, 0f, texWhite, 1f, 1f)
     }
 
     fun drawCone(
@@ -204,10 +262,15 @@ class GlPrimitives {
         a: Float = 1f,
         rotX: Float = 0f, rotY: Float = 0f, rotZ: Float = 0f,
         emissive: Float = 0f,
-        specular: Float = 0.22f
+        specular: Float = 0.22f,
+        scaleZ: Float = 1f,
+        subsurface: Float = 0f,
+        textureId: Int = texWhite,
+        texScaleU: Float = 1f,
+        texScaleV: Float = 1f
     ) {
-        setupTransform(x, y, z, radius * 2f, height, radius * 2f, rotX, rotY, rotZ)
-        drawBuffer(coneBuffer, coneVertexCount, r, g, b, a, emissive, specular, texWhite, 1f, 1f)
+        setupTransform(x, y, z, radius * 2f, height, radius * 2f * scaleZ, rotX, rotY, rotZ)
+        drawBuffer(coneBuffer, coneVertexCount, r, g, b, a, emissive, specular, subsurface, textureId, texScaleU, texScaleV)
     }
 
     fun drawSphereApprox(
@@ -220,10 +283,16 @@ class GlPrimitives {
         specular: Float = 0.45f,
         scaleX: Float = 1f,
         scaleY: Float = 1f,
-        scaleZ: Float = 1f
+        scaleZ: Float = 1f,
+        rotX: Float = 0f,
+        rotZ: Float = 0f,
+        subsurface: Float = 0f,
+        textureId: Int = texWhite,
+        texScaleU: Float = 1f,
+        texScaleV: Float = 1f
     ) {
-        setupTransform(x, y, z, radius * 2f * scaleX, radius * 2f * scaleY, radius * 2f * scaleZ, 0f, rotY, 0f)
-        drawBuffer(sphereBuffer, sphereVertexCount, r, g, b, a, emissive, specular, texWhite, 1f, 1f)
+        setupTransform(x, y, z, radius * 2f * scaleX, radius * 2f * scaleY, radius * 2f * scaleZ, rotX, rotY, rotZ)
+        drawBuffer(sphereBuffer, sphereVertexCount, r, g, b, a, emissive, specular, subsurface, textureId, texScaleU, texScaleV)
     }
 
     fun drawShadowDisc(
@@ -232,7 +301,7 @@ class GlPrimitives {
         alpha: Float = 0.40f
     ) {
         setupTransform(x, y, z, radiusX * 2f, 1f, radiusZ * 2f, 0f, 0f, 0f)
-        drawBuffer(discBuffer, discVertexCount, 0.03f, 0.04f, 0.09f, alpha, 0.2f, 0f, texWhite, 1f, 1f)
+        drawBuffer(discBuffer, discVertexCount, 0.03f, 0.04f, 0.09f, alpha, 0.2f, 0f, 0f, texWhite, 1f, 1f)
     }
 
     private fun setupTransform(
@@ -247,6 +316,12 @@ class GlPrimitives {
         if (rotZ != 0f) Matrix.rotateM(modelMatrix, 0, rotZ, 0f, 0f, 1f)
         Matrix.scaleM(modelMatrix, 0, sx, sy, sz)
         Matrix.multiplyMM(mvpMatrix, 0, vpMatrix, 0, modelMatrix, 0)
+
+        if (Matrix.invertM(invModelMatrix, 0, modelMatrix, 0)) {
+            Matrix.transposeM(normalMatrix, 0, invModelMatrix, 0)
+        } else {
+            System.arraycopy(modelMatrix, 0, normalMatrix, 0, 16)
+        }
     }
 
     private fun drawBuffer(
@@ -255,6 +330,7 @@ class GlPrimitives {
         r: Float, g: Float, b: Float, a: Float,
         emissive: Float,
         specular: Float,
+        subsurface: Float,
         textureId: Int,
         texScaleU: Float,
         texScaleV: Float
@@ -262,9 +338,11 @@ class GlPrimitives {
         GLES20.glBindTexture(GLES20.GL_TEXTURE_2D, textureId)
         GLES20.glUniformMatrix4fv(uMvpMatrixLoc, 1, false, mvpMatrix, 0)
         GLES20.glUniformMatrix4fv(uModelMatrixLoc, 1, false, modelMatrix, 0)
+        GLES20.glUniformMatrix4fv(uNormalMatrixLoc, 1, false, normalMatrix, 0)
         GLES20.glUniform4f(uColorLoc, r, g, b, a)
         GLES20.glUniform1f(uEmissiveLoc, emissive)
         GLES20.glUniform1f(uSpecularLoc, specular)
+        GLES20.glUniform1f(uSubsurfaceLoc, subsurface)
         GLES20.glUniform2f(uTexScaleLoc, texScaleU, texScaleV)
 
         val stride = 8 * 4
@@ -330,31 +408,25 @@ class GlPrimitives {
         val bmp = Bitmap.createBitmap(512, 256, Bitmap.Config.ARGB_8888)
         val c = Canvas(bmp)
         val p = Paint(Paint.ANTI_ALIAS_FLAG)
-        // Metallic brushed body base (multiplied by train livery uColor!)
         p.shader = LinearGradient(0f, 0f, 0f, 256f, Color.rgb(255, 255, 255), Color.rgb(200, 206, 218), Shader.TileMode.CLAMP)
         c.drawRect(0f, 0f, 512f, 256f, p)
         p.shader = null
 
-        // Corrugated steel panel seams
         p.color = Color.argb(42, 30, 40, 60)
         p.strokeWidth = 2f
         for (y in 180..246 step 10) {
             c.drawLine(0f, y.toFloat(), 512f, y.toFloat(), p)
         }
 
-        // Doors & dark reflective passenger windows
         for (car in 0..3) {
             val bx = car * 128f
-            // Double metro door frame
             p.color = Color.rgb(95, 108, 130)
             c.drawRoundRect(bx + 12f, 44f, bx + 52f, 238f, 6f, 6f, p)
             p.color = Color.rgb(28, 42, 68)
             c.drawRoundRect(bx + 16f, 56f, bx + 30f, 140f, 4f, 4f, p)
             c.drawRoundRect(bx + 34f, 56f, bx + 48f, 140f, 4f, 4f, p)
-            // Panoramic tinted glass windows
             p.color = Color.rgb(24, 38, 66)
             c.drawRoundRect(bx + 62f, 52f, bx + 118f, 128f, 8f, 8f, p)
-            // Sky reflection streak inside window glass
             p.color = Color.argb(95, 180, 230, 255)
             c.drawLine(bx + 70f, 120f, bx + 98f, 58f, p)
         }
@@ -406,6 +478,109 @@ class GlPrimitives {
             val ry = rnd.nextFloat() * 256f
             c.drawCircle(rx, ry, 2f + rnd.nextFloat() * 3f, p)
         }
+        return uploadBitmapTexture(bmp)
+    }
+
+    private fun createFabricTexture(): Int {
+        val bmp = Bitmap.createBitmap(128, 128, Bitmap.Config.ARGB_8888)
+        val c = Canvas(bmp)
+        c.drawColor(Color.rgb(242, 242, 246))
+        val p = Paint(Paint.ANTI_ALIAS_FLAG)
+        for (i in 0 until 128 step 4) {
+            p.color = if ((i / 4) % 2 == 0) Color.rgb(228, 230, 236) else Color.rgb(250, 250, 254)
+            p.strokeWidth = 1.5f
+            c.drawLine(0f, i.toFloat(), 128f, i.toFloat(), p)
+            c.drawLine(i.toFloat(), 0f, i.toFloat(), 128f, p)
+        }
+        p.color = Color.argb(46, 110, 120, 140)
+        p.strokeWidth = 2.5f
+        for (k in 0..4) {
+            val y = 14f + k * 24f
+            c.drawLine(0f, y, 128f, y + 6f, p)
+        }
+        return uploadBitmapTexture(bmp)
+    }
+
+    private fun createArmorTexture(): Int {
+        val bmp = Bitmap.createBitmap(128, 128, Bitmap.Config.ARGB_8888)
+        val c = Canvas(bmp)
+        val p = Paint(Paint.ANTI_ALIAS_FLAG)
+        p.shader = LinearGradient(0f, 0f, 0f, 128f, Color.rgb(255, 252, 252), Color.rgb(206, 206, 214), Shader.TileMode.CLAMP)
+        c.drawRect(0f, 0f, 128f, 128f, p)
+        p.shader = null
+
+        // Horizontal lamellar samurai armor plate seams + highlights
+        for (row in 0 until 4) {
+            val y = row * 32f
+            p.color = Color.rgb(120, 118, 128)
+            p.strokeWidth = 3.5f
+            c.drawLine(0f, y, 128f, y, p)
+            p.color = Color.rgb(255, 255, 255)
+            p.strokeWidth = 1.8f
+            c.drawLine(0f, y + 3f, 128f, y + 3f, p)
+            // Metallic lacing rivets
+            p.color = Color.rgb(175, 175, 185)
+            for (col in 0 until 4) {
+                c.drawCircle(16f + col * 32f, y + 16f, 3.2f, p)
+            }
+        }
+        return uploadBitmapTexture(bmp)
+    }
+
+    private fun createHairTexture(): Int {
+        val bmp = Bitmap.createBitmap(128, 128, Bitmap.Config.ARGB_8888)
+        val c = Canvas(bmp)
+        c.drawColor(Color.rgb(232, 234, 240))
+        val p = Paint(Paint.ANTI_ALIAS_FLAG)
+        val rnd = Random(303)
+        for (x in 0 until 128 step 3) {
+            val shade = 185 + rnd.nextInt(70)
+            p.color = Color.rgb(shade, shade, minOf(255, shade + 4))
+            p.strokeWidth = 2.0f
+            c.drawLine(x.toFloat(), 0f, (x + (rnd.nextFloat() - 0.5f) * 6f), 128f, p)
+        }
+        return uploadBitmapTexture(bmp)
+    }
+
+    private fun createAkatsukiCloakTexture(): Int {
+        val bmp = Bitmap.createBitmap(256, 256, Bitmap.Config.ARGB_8888)
+        val c = Canvas(bmp)
+        // Rich obsidian wool cloth base
+        c.drawColor(Color.rgb(18, 20, 28))
+        val clothPaint = Paint(Paint.ANTI_ALIAS_FLAG).apply {
+            color = Color.rgb(26, 29, 40)
+            strokeWidth = 2f
+        }
+        for (i in 0 until 256 step 16) {
+            c.drawLine(0f, i.toFloat(), 256f, i.toFloat(), clothPaint)
+        }
+
+        val cloudRed = Paint(Paint.ANTI_ALIAS_FLAG).apply {
+            color = Color.rgb(230, 24, 38)
+            style = Paint.Style.FILL
+        }
+        val cloudBorder = Paint(Paint.ANTI_ALIAS_FLAG).apply {
+            color = Color.rgb(248, 248, 252)
+            style = Paint.Style.STROKE
+            strokeWidth = 4.2f
+        }
+
+        fun paintCloud(cx: Float, cy: Float, scale: Float) {
+            val path = Path().apply {
+                addCircle(cx - 16f * scale, cy + 4f * scale, 13f * scale, Path.Direction.CW)
+                addCircle(cx + 2f * scale, cy - 6f * scale, 17f * scale, Path.Direction.CW)
+                addCircle(cx + 20f * scale, cy + 3f * scale, 12f * scale, Path.Direction.CW)
+                addOval(cx - 22f * scale, cy - 1f * scale, cx + 26f * scale, cy + 17f * scale, Path.Direction.CW)
+            }
+            c.drawPath(path, cloudBorder)
+            c.drawPath(path, cloudRed)
+        }
+
+        paintCloud(58f, 64f, 1.05f)
+        paintCloud(186f, 76f, 0.95f)
+        paintCloud(118f, 178f, 1.10f)
+        paintCloud(224f, 202f, 0.85f)
+        paintCloud(28f, 206f, 0.80f)
         return uploadBitmapTexture(bmp)
     }
 
@@ -510,6 +685,92 @@ class GlPrimitives {
         return toFloatBuffer(verts.toFloatArray())
     }
 
+    /**
+     * Smooth organically tapered capsule-like limb (rounded top shoulder/hip & slightly tapered ankle/wrist).
+     */
+    private fun buildTaperedLimbBuffer(slices: Int, stacks: Int): FloatBuffer {
+        val verts = ArrayList<Float>(slices * stacks * 6 * 8)
+        for (i in 0 until stacks) {
+            val t0 = i.toFloat() / stacks
+            val t1 = (i + 1).toFloat() / stacks
+            val y0 = -0.5f + t0
+            val y1 = -0.5f + t1
+            // Muscle bulge profile: narrower at ankle/wrist (bottom), fuller at upper thigh/bicep (top)
+            fun profileR(t: Float): Float {
+                val cap = sin(t * PI).toFloat().coerceAtLeast(0.05f)
+                val taper = 0.72f + 0.34f * t + 0.16f * sin(t * PI).toFloat()
+                return (0.48f * taper * (0.45f + 0.55f * cap)).coerceAtLeast(0.04f)
+            }
+            val r0 = profileR(t0)
+            val r1 = profileR(t1)
+            for (j in 0 until slices) {
+                val th0 = (2.0 * PI * j / slices).toFloat()
+                val th1 = (2.0 * PI * (j + 1) / slices).toFloat()
+                val cx0 = cos(th0); val sz0 = sin(th0)
+                val cx1 = cos(th1); val sz1 = sin(th1)
+
+                val ny0 = ((t0 - 0.5f) * 0.45f)
+                val ny1 = ((t1 - 0.5f) * 0.45f)
+
+                addV(verts, r0 * cx0, y0, r0 * sz0, cx0, ny0, sz0, 0f, t0)
+                addV(verts, r1 * cx1, y1, r1 * sz1, cx1, ny1, sz1, 1f, t1)
+                addV(verts, r0 * cx1, y0, r0 * sz1, cx1, ny0, sz1, 1f, t0)
+
+                addV(verts, r0 * cx0, y0, r0 * sz0, cx0, ny0, sz0, 0f, t0)
+                addV(verts, r1 * cx0, y1, r1 * sz0, cx0, ny1, sz0, 0f, t1)
+                addV(verts, r1 * cx1, y1, r1 * sz1, cx1, ny1, sz1, 1f, t1)
+            }
+        }
+        capsuleVertexCount = verts.size / 8
+        return toFloatBuffer(verts.toFloatArray())
+    }
+
+    /**
+     * Smooth 3D Torus ring buffer lying in XY plane (ideal for back halos & orbital rings).
+     */
+    private fun buildTorusBuffer(
+        segMajor: Int,
+        segMinor: Int,
+        majorR: Float,
+        minorR: Float
+    ): FloatBuffer {
+        val verts = ArrayList<Float>(segMajor * segMinor * 6 * 8)
+        for (i in 0 until segMajor) {
+            val u0 = (2.0 * PI * i / segMajor).toFloat()
+            val u1 = (2.0 * PI * (i + 1) / segMajor).toFloat()
+            val cu0 = cos(u0); val su0 = sin(u0)
+            val cu1 = cos(u1); val su1 = sin(u1)
+
+            for (j in 0 until segMinor) {
+                val v0 = (2.0 * PI * j / segMinor).toFloat()
+                val v1 = (2.0 * PI * (j + 1) / segMinor).toFloat()
+                val cv0 = cos(v0); val sv0 = sin(v0)
+                val cv1 = cos(v1); val sv1 = sin(v1)
+
+                fun addTorusV(cu: Float, su: Float, cv: Float, sv: Float, uTex: Float, vTex: Float) {
+                    val radial = majorR + minorR * cv
+                    val px = radial * cu
+                    val py = radial * su
+                    val pz = minorR * sv
+                    val nx = cv * cu
+                    val ny = cv * su
+                    val nz = sv
+                    addV(verts, px, py, pz, nx, ny, nz, uTex, vTex)
+                }
+
+                addTorusV(cu0, su0, cv0, sv0, 0f, 0f)
+                addTorusV(cu1, su1, cv0, sv0, 1f, 0f)
+                addTorusV(cu1, su1, cv1, sv1, 1f, 1f)
+
+                addTorusV(cu0, su0, cv0, sv0, 0f, 0f)
+                addTorusV(cu1, su1, cv1, sv1, 1f, 1f)
+                addTorusV(cu0, su0, cv1, sv1, 0f, 1f)
+            }
+        }
+        torusVertexCount = verts.size / 8
+        return toFloatBuffer(verts.toFloatArray())
+    }
+
     private fun buildConeBuffer(segments: Int): FloatBuffer {
         val verts = ArrayList<Float>(segments * 6 * 8)
         val r = 0.5f
@@ -592,6 +853,7 @@ class GlPrimitives {
         private const val VERTEX_SHADER_SRC = """
             uniform mat4 uMvpMatrix;
             uniform mat4 uModelMatrix;
+            uniform mat4 uNormalMatrix;
             attribute vec4 aPosition;
             attribute vec3 aNormal;
             attribute vec2 aTexCoord;
@@ -601,7 +863,7 @@ class GlPrimitives {
             void main() {
                 vec4 worldPos = uModelMatrix * aPosition;
                 vWorldPos = worldPos.xyz;
-                vNormalWorld = normalize((uModelMatrix * vec4(aNormal, 0.0)).xyz);
+                vNormalWorld = normalize((uNormalMatrix * vec4(aNormal, 0.0)).xyz);
                 vTexCoord = aTexCoord;
                 gl_Position = uMvpMatrix * aPosition;
             }
@@ -612,6 +874,7 @@ class GlPrimitives {
             uniform vec4 uColor;
             uniform float uEmissive;
             uniform float uSpecular;
+            uniform float uSubsurface;
             uniform vec3 uLightDir;
             uniform vec3 uCamPos;
             uniform vec3 uFogColor;
@@ -636,11 +899,14 @@ class GlPrimitives {
                 float spec = pow(max(dot(n, h), 0.0), 36.0) * uSpecular * 1.35;
                 float clearcoat = pow(max(dot(n, h), 0.0), 72.0) * uSpecular * 0.65;
                 float hemi = 0.5 + 0.5 * n.y;
-                float fresnel = pow(1.0 - max(dot(n, v), 0.0), 2.8) * uRimBoost;
+                float viewDot = max(dot(n, v), 0.0);
+                float fresnel = pow(1.0 - viewDot, 2.8) * uRimBoost;
+                float wrapDiff = max((dot(n, l) + 0.45) / 1.45, 0.0);
+                vec3 sssTint = vec3(0.95, 0.42, 0.30) * (wrapDiff * (1.0 - diff) * uSubsurface * 0.55);
                 vec4 texel = texture2D(uTexture, vTexCoord * uTexScale);
                 float light = clamp(uAmbientBoost + diff * 0.62 + hemi * 0.18 + uEmissive * 1.15, 0.0, 1.50);
                 vec3 baseColor = uColor.rgb * texel.rgb;
-                vec3 litColor = baseColor * light + (uBounceColor * fillDiff * 0.55) + vec3(spec + clearcoat) + (mix(vec3(0.45, 0.85, 1.0), baseColor, 0.35) * fresnel);
+                vec3 litColor = baseColor * light + sssTint + (uBounceColor * fillDiff * 0.55) + vec3(spec + clearcoat) + (mix(vec3(0.45, 0.85, 1.0), baseColor, 0.35) * fresnel);
                 float dist = abs(vWorldPos.z);
                 float fogFactor = clamp((dist - uFogStart) / (uFogEnd - uFogStart), 0.0, 1.0);
                 vec3 finalRgb = mix(litColor, uFogColor, fogFactor);

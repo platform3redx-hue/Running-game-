@@ -1,6 +1,5 @@
 package com.example.game.engine
 
-import android.annotation.SuppressLint
 import android.content.Context
 import android.opengl.GLSurfaceView
 import android.view.MotionEvent
@@ -13,13 +12,13 @@ import androidx.compose.ui.viewinterop.AndroidView
 import androidx.lifecycle.Lifecycle
 import androidx.lifecycle.LifecycleEventObserver
 import androidx.lifecycle.compose.LocalLifecycleOwner
+import com.example.game.model.GameScreen
 import kotlin.math.abs
 
 /**
- * High-responsiveness GLSurfaceView host with immediate single-gesture swipe recognition
- * (triggers as soon as finger drag crosses swipe threshold without waiting for finger lift).
+ * High-responsiveness GLSurfaceView host with single- and chained-swipe recognition
+ * guarded to active PLAYING state so menu gestures never shift lanes unintentionally.
  */
-@SuppressLint("ClickableViewAccessibility")
 @Composable
 fun RunnerGlSurfaceView(
     simulation: GameSimulation,
@@ -53,7 +52,6 @@ fun RunnerGlSurfaceView(
     )
 }
 
-@SuppressLint("ViewConstructor")
 private class GameGlSurfaceView(
     context: Context,
     private val simulation: GameSimulation
@@ -62,7 +60,7 @@ private class GameGlSurfaceView(
     private var downX = 0f
     private var downY = 0f
     private var gestureHandled = false
-    private val swipeThresholdPx = 36f * resources.displayMetrics.density
+    private val swipeThresholdPx = 34f * resources.displayMetrics.density
 
     init {
         setEGLContextClientVersion(2)
@@ -70,7 +68,15 @@ private class GameGlSurfaceView(
         renderMode = RENDERMODE_CONTINUOUSLY
     }
 
+    override fun performClick(): Boolean {
+        super.performClick()
+        return true
+    }
+
     override fun onTouchEvent(event: MotionEvent): Boolean {
+        if (simulation.screen != GameScreen.PLAYING) {
+            return false
+        }
         when (event.actionMasked) {
             MotionEvent.ACTION_DOWN -> {
                 downX = event.x
@@ -79,17 +85,32 @@ private class GameGlSurfaceView(
                 return true
             }
             MotionEvent.ACTION_MOVE -> {
-                if (!gestureHandled) {
-                    val dx = event.x - downX
-                    val dy = event.y - downY
-                    if (abs(dx) > swipeThresholdPx || abs(dy) > swipeThresholdPx) {
-                        gestureHandled = true
-                        if (abs(dx) > abs(dy)) {
-                            if (dx > 0f) simulation.swipeRight() else simulation.swipeLeft()
-                        } else {
-                            if (dy < 0f) simulation.swipeUp() else simulation.swipeDown()
-                        }
+                val dx = event.x - downX
+                val dy = event.y - downY
+                if (!gestureHandled && (abs(dx) > swipeThresholdPx || abs(dy) > swipeThresholdPx)) {
+                    gestureHandled = true
+                    if (abs(dx) > abs(dy)) {
+                        if (dx > 0f) simulation.swipeRight() else simulation.swipeLeft()
+                    } else {
+                        if (dy < 0f) simulation.swipeUp() else simulation.swipeDown()
                     }
+                    // Re-anchor origin so player can chain a second quick swipe (e.g. Left then Up) without lifting
+                    downX = event.x
+                    downY = event.y
+                } else if (gestureHandled && (abs(dx) > swipeThresholdPx * 1.35f || abs(dy) > swipeThresholdPx * 1.35f)) {
+                    if (abs(dx) > abs(dy)) {
+                        if (dx > 0f) simulation.swipeRight() else simulation.swipeLeft()
+                    } else {
+                        if (dy < 0f) simulation.swipeUp() else simulation.swipeDown()
+                    }
+                    downX = event.x
+                    downY = event.y
+                }
+                return true
+            }
+            MotionEvent.ACTION_UP -> {
+                if (!gestureHandled) {
+                    performClick()
                 }
                 return true
             }

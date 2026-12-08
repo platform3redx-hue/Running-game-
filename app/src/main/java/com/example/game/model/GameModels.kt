@@ -79,7 +79,7 @@ enum class RunnerCharacter(
         accentR = 0.68f, accentG = 0.28f, accentB = 0.98f
     ),
     GOJO(
-        displayName = "Gojo",
+        displayName = "Gojo Satoru",
         title = "Six-Eyes Master",
         description = "Silver-white hair, sleek black blindfold & orbiting Limitless cyan spheres.",
         primaryColor = Color(0xFF1E293B),
@@ -88,7 +88,7 @@ enum class RunnerCharacter(
         accentR = 0.22f, accentG = 0.88f, accentB = 1.0f
     ),
     KAKASHI(
-        displayName = "Kakashi",
+        displayName = "Kakashi Hatake",
         title = "Lightning Shinobi",
         description = "Swept silver hair, tactical green vest, face mask & crackling blue lightning palm.",
         primaryColor = Color(0xFF15803D),

@@ -77,10 +77,12 @@ class RunnerGlRenderer(
             val upY = kotlin.math.cos(Math.toRadians(currentCamRoll.toDouble())).toFloat()
 
             if (isShowcase) {
+                val lookAtY = if (simulation.screen == GameScreen.CHARACTER_SELECT) 0.36f else 1.05f
+                val lookAtZ = if (simulation.screen == GameScreen.CHARACTER_SELECT) 0f else -0.5f
                 Matrix.setLookAtM(
                     gl.viewMatrix, 0,
                     simulation.camX, simulation.camY, simulation.camZ,
-                    0f, 1.05f, -0.5f,
+                    0f, lookAtY, lookAtZ,
                     0f, 1f, 0f
                 )
             } else {
@@ -122,9 +124,15 @@ class RunnerGlRenderer(
             }
 
             val showcaseYaw = if (isShowcase) {
-                if (simulation.screen == GameScreen.CHARACTER_SELECT) (simulation.animTime * 48f) % 360f else 18f
+                if (simulation.screen == GameScreen.CHARACTER_SELECT) (simulation.animTime * 40f) % 360f else 18f
             } else {
                 180f
+            }
+
+            if (simulation.screen == GameScreen.CHARACTER_SELECT) {
+                val sel = simulation.selectedCharacter
+                gl.drawCylinder(0f, 0.04f, 0f, 0.88f, 0.08f, 0.88f, 0.12f, 0.16f, 0.24f, specular = 0.75f)
+                gl.drawTorus(0f, 0.09f, 0f, 0.90f, sel.accentR, sel.accentG, sel.accentB, a = 0.82f, rotX = 90f, emissive = 0.85f)
             }
 
             val runnerBank = if (isShowcase) 0f else (laneDelta * -14f).coerceIn(-22f, 22f)
@@ -470,12 +478,12 @@ class RunnerGlRenderer(
             specular = 0.9f
         )
         GLES20.glDepthMask(false)
-        gl.drawBox(
+        gl.drawTorus(
             x, p.y + bob, p.z,
-            0.94f, 0.10f, 0.94f,
-            1f, 1f, 1f,
-            a = 0.68f,
-            rotX = 28f, rotY = -spin * 1.4f,
+            radius = 0.62f,
+            r = 1f, g = 1f, b = 1f,
+            a = 0.72f,
+            rotX = 68f, rotY = -spin * 1.4f,
             emissive = 0.65f
         )
         GLES20.glDepthMask(true)

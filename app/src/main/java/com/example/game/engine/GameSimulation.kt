@@ -89,6 +89,9 @@ class GameSimulation(
         private set
     private var pendingSlideOnLand: Boolean = false
     private var slideTimer: Float = 0f
+    private var turnAnimTimer: Float = 0f
+    private var turnDirection: Int = 0
+    private var stumbleTimer: Float = 0f
     private var invulnTimer: Float = 0f
     var animTime: Float = 0f
         private set
@@ -166,6 +169,9 @@ class GameSimulation(
         isSliding = false
         pendingSlideOnLand = false
         slideTimer = 0f
+        turnAnimTimer = 0f
+        turnDirection = 0
+        stumbleTimer = 0f
         invulnTimer = 0f
         worldSpeed = BASE_SPEED
         distanceFloat = 0f
@@ -202,6 +208,9 @@ class GameSimulation(
         isSliding = false
         pendingSlideOnLand = false
         slideTimer = 0f
+        turnAnimTimer = 0f
+        turnDirection = 0
+        stumbleTimer = 0f
         invulnTimer = 0f
         worldSpeed = BASE_SPEED
         distanceFloat = 0f
@@ -272,6 +281,8 @@ class GameSimulation(
         if (playerLane > -1) {
             prevLane = playerLane
             playerLane--
+            turnDirection = -1
+            turnAnimTimer = 0.24f
             soundEngine.playLaneSwitch(-0.65f)
         }
     }
@@ -281,6 +292,8 @@ class GameSimulation(
         if (playerLane < 1) {
             prevLane = playerLane
             playerLane++
+            turnDirection = 1
+            turnAnimTimer = 0.24f
             soundEngine.playLaneSwitch(0.65f)
         }
     }
@@ -292,6 +305,7 @@ class GameSimulation(
             isSliding = false
             pendingSlideOnLand = false
             slideTimer = 0f
+            turnAnimTimer = 0f
             isGrounded = false
             playerVelY = if (hasPowerUp(PowerUpType.SUPER_SNEAKERS)) SNEAKER_JUMP_VEL else NORMAL_JUMP_VEL
             soundEngine.playJump()
@@ -306,6 +320,7 @@ class GameSimulation(
             playerVelY = min(playerVelY, -28f)
             pendingSlideOnLand = true
         }
+        turnAnimTimer = 0f
         if (!isSliding) {
             isSliding = true
             slideTimer = 0.72f
@@ -319,16 +334,20 @@ class GameSimulation(
 
     fun currentRunnerAnimState(): RunnerAnimState {
         return when {
-            gameOverDelayTimer >= 0f || screen == GameScreen.GAME_OVER -> RunnerAnimState.FALLING_CAUGHT
+            gameOverDelayTimer >= 0f -> RunnerAnimState.FALLING_CAUGHT
+            screen == GameScreen.GAME_OVER -> RunnerAnimState.GAME_OVER_DOWN
             screen == GameScreen.MAIN_MENU ||
                 screen == GameScreen.CHARACTER_SELECT ||
                 screen == GameScreen.SETTINGS ||
                 screen == GameScreen.ONLINE_HUB ->
                 RunnerAnimState.IDLE_SHOWCASE
+            stumbleTimer > 0f -> RunnerAnimState.COLLISION_STUMBLE
             hasPowerUp(PowerUpType.JETPACK) -> RunnerAnimState.JETPACK_FLY
             hasPowerUp(PowerUpType.HOVERBOARD) -> RunnerAnimState.HOVERBOARD_RIDE
             isSliding -> RunnerAnimState.SLIDING
             !isGrounded -> RunnerAnimState.JUMPING
+            turnAnimTimer > 0f && turnDirection < 0 -> RunnerAnimState.TURNING_LEFT
+            turnAnimTimer > 0f && turnDirection > 0 -> RunnerAnimState.TURNING_RIGHT
             else -> RunnerAnimState.RUNNING
         }
     }
@@ -395,6 +414,8 @@ class GameSimulation(
             }
 
             if (invulnTimer > 0f) invulnTimer = max(0f, invulnTimer - dt)
+            if (turnAnimTimer > 0f) turnAnimTimer = max(0f, turnAnimTimer - dt)
+            if (stumbleTimer > 0f) stumbleTimer = max(0f, stumbleTimer - dt)
             if (camShake > 0f) camShake = max(0f, camShake - dt * 2.5f)
             if (hornCooldown > 0f) hornCooldown = max(0f, hornCooldown - dt)
 
@@ -668,6 +689,7 @@ class GameSimulation(
             policeProximity = 0.78f
             policeSurgeTimer = 9.0f
             invulnTimer = 1.15f
+            stumbleTimer = 0.55f
             soundEngine.playPoliceChase()
             emitHud()
             return true
@@ -686,9 +708,15 @@ class GameSimulation(
         while (farthestChunkZ > -CHUNK_LENGTH * VISIBLE_CHUNKS_AHEAD) {
             spawnChunk(safeZone = true)
         }
-        camX = 1.35f
-        camY = 2.05f
-        camZ = 4.35f
+        if (screen == GameScreen.CHARACTER_SELECT) {
+            camX = 0.0f
+            camY = 1.65f
+            camZ = 4.65f
+        } else {
+            camX = 1.35f
+            camY = 2.05f
+            camZ = 4.35f
+        }
     }
 
     private fun clearEntities() {

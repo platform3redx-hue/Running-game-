@@ -26,6 +26,8 @@ class GameSimulationTest {
         assertTrue(RunnerCharacter.entries.contains(RunnerCharacter.GOJO))
         assertTrue(RunnerCharacter.entries.contains(RunnerCharacter.KAKASHI))
         assertTrue(RunnerCharacter.entries.contains(RunnerCharacter.ITACHI_UCHIHA))
+        assertEquals("Gojo Satoru", RunnerCharacter.GOJO.displayName)
+        assertEquals("Kakashi Hatake", RunnerCharacter.KAKASHI.displayName)
         assertEquals(7, BiomeWorld.entries.size)
         assertEquals(6, PowerUpType.entries.size)
     }
@@ -86,7 +88,9 @@ class GameSimulationTest {
 
         sim.swipeLeft()
         assertEquals(-1, sim.playerLane)
+        assertEquals(RunnerAnimState.TURNING_LEFT, sim.currentRunnerAnimState())
         sim.swipeRight()
+        assertEquals(RunnerAnimState.TURNING_RIGHT, sim.currentRunnerAnimState())
         sim.swipeRight()
         assertEquals(1, sim.playerLane)
 
@@ -119,7 +123,7 @@ class GameSimulationTest {
         }
         assertTrue(sim.policeProximity < 0.55f)
 
-        // Place low barrier right in front of player -> first stumble brings police closer
+        // Place low barrier right in front of player -> first stumble triggers COLLISION_STUMBLE & brings police closer
         sim.obstacles.clear()
         sim.trains.clear()
         sim.obstacles.add(
@@ -127,6 +131,7 @@ class GameSimulationTest {
         )
         sim.step(0.02f)
         assertTrue(sim.policeProximity >= 0.70f)
+        assertEquals(RunnerAnimState.COLLISION_STUMBLE, sim.currentRunnerAnimState())
 
         // Wait past brief invulnerability (1.15s) while police still close, then hit a second barrier
         repeat(35) { sim.step(0.04f) }
@@ -136,9 +141,10 @@ class GameSimulationTest {
         sim.step(0.02f)
         assertEquals(RunnerAnimState.FALLING_CAUGHT, sim.currentRunnerAnimState())
 
-        // Advance through catch animation (~0.85s) -> Game Over callback fires
+        // Advance through catch animation (~0.85s) -> Game Over callback fires & enters GAME_OVER_DOWN
         repeat(30) { sim.step(0.04f) }
         assertTrue(gameOverCalled)
         assertEquals(GameScreen.GAME_OVER, sim.screen)
+        assertEquals(RunnerAnimState.GAME_OVER_DOWN, sim.currentRunnerAnimState())
     }
 }

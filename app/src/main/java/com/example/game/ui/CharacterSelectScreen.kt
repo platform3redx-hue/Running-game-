@@ -77,7 +77,7 @@ fun CharacterSelectScreen(
                 .align(Alignment.Center),
             verticalArrangement = Arrangement.SpaceBetween
         ) {
-            // Top navigation bar
+            // Top navigation bar + free roster badge
             Row(
                 modifier = Modifier.fillMaxWidth(),
                 horizontalArrangement = Arrangement.SpaceBetween,
@@ -92,27 +92,29 @@ fun CharacterSelectScreen(
                 Surface(
                     shape = RoundedCornerShape(50),
                     color = RunnerNavy.copy(alpha = 0.82f),
-                    border = BorderStroke(1.2.dp, EmeraldBoost.copy(alpha = 0.7f))
+                    border = BorderStroke(1.2.dp, ElectricCyan.copy(alpha = 0.65f))
                 ) {
                     Text(
-                        text = "ALL 10 RUNNERS FREE",
+                        text = "3D VIEW • ALL FREE",
                         style = MaterialTheme.typography.labelSmall,
-                        color = EmeraldBoost,
+                        color = ElectricCyan,
                         modifier = Modifier.padding(horizontal = 14.dp, vertical = 8.dp)
                     )
                 }
             }
 
-            // Bottom selector panel (keeps top-center clear for live 3D spinning runner!)
+            Spacer(modifier = Modifier.weight(1f))
+
+            // Bottom selector panel (keeps upper arena clear for full-body spinning 3D runner!)
             Surface(
                 shape = RoundedCornerShape(28.dp),
-                color = RunnerNavy.copy(alpha = 0.88f),
-                border = BorderStroke(1.2.dp, PureWhite.copy(alpha = 0.18f)),
+                color = RunnerNavy.copy(alpha = 0.90f),
+                border = BorderStroke(1.2.dp, PureWhite.copy(alpha = 0.20f)),
                 modifier = Modifier.fillMaxWidth()
             ) {
                 Column(
                     modifier = Modifier.padding(16.dp),
-                    verticalArrangement = Arrangement.spacedBy(12.dp)
+                    verticalArrangement = Arrangement.spacedBy(10.dp)
                 ) {
                     Row(
                         modifier = Modifier.fillMaxWidth(),
@@ -123,7 +125,9 @@ fun CharacterSelectScreen(
                             Text(
                                 text = selected.displayName,
                                 style = MaterialTheme.typography.headlineMedium,
-                                color = PureWhite
+                                color = PureWhite,
+                                maxLines = 1,
+                                overflow = TextOverflow.Ellipsis
                             )
                             Text(
                                 text = "${selected.title} • ${selected.description}",
@@ -136,10 +140,11 @@ fun CharacterSelectScreen(
                         Spacer(Modifier.width(8.dp))
                         Surface(
                             shape = RoundedCornerShape(12.dp),
-                            color = EmeraldBoost.copy(alpha = 0.2f)
+                            color = EmeraldBoost.copy(alpha = 0.22f),
+                            border = BorderStroke(1.dp, EmeraldBoost.copy(alpha = 0.6f))
                         ) {
                             Text(
-                                text = "UNLOCKED",
+                                text = "FREE • UNLOCKED",
                                 style = MaterialTheme.typography.labelSmall,
                                 color = EmeraldBoost,
                                 modifier = Modifier.padding(horizontal = 10.dp, vertical = 6.dp)
@@ -151,7 +156,7 @@ fun CharacterSelectScreen(
                         columns = GridCells.Fixed(2),
                         horizontalArrangement = Arrangement.spacedBy(10.dp),
                         verticalArrangement = Arrangement.spacedBy(10.dp),
-                        modifier = Modifier.height(214.dp)
+                        modifier = Modifier.height(198.dp)
                     ) {
                         items(RunnerCharacter.entries) { character ->
                             val isSelected = character == selected
@@ -163,7 +168,7 @@ fun CharacterSelectScreen(
                                             Brush.horizontalGradient(
                                                 listOf(
                                                     character.primaryColor.copy(alpha = 0.95f),
-                                                    character.accentColor.copy(alpha = 0.75f)
+                                                    character.accentColor.copy(alpha = 0.78f)
                                                 )
                                             )
                                         } else {
@@ -174,7 +179,7 @@ fun CharacterSelectScreen(
                                     )
                                     .border(
                                         width = if (isSelected) 2.dp else 1.dp,
-                                        color = if (isSelected) TurboGold else PureWhite.copy(alpha = 0.14f),
+                                        color = if (isSelected) TurboGold else PureWhite.copy(alpha = 0.16f),
                                         shape = RoundedCornerShape(16.dp)
                                     )
                                     .clickable { onSelectCharacter(character) }
@@ -221,7 +226,7 @@ fun CharacterSelectScreen(
                     }
 
                     ArcadeGradientButton(
-                        text = "RUN AS ${selected.displayName.uppercase()}",
+                        text = "SELECT & RUN • ${selected.displayName.uppercase()}",
                         icon = Icons.Rounded.PlayArrow,
                         gradientColors = listOf(TurboGold, Color(0xFFFF8F00)),
                         contentColor = RunnerNavy,
