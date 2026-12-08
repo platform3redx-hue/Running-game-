@@ -1,5 +1,6 @@
 package com.example.game.online
 
+import android.annotation.SuppressLint
 import android.app.Activity
 import android.content.Context
 import android.util.Log
@@ -9,13 +10,13 @@ import androidx.credentials.CustomCredential
 import androidx.credentials.GetCredentialRequest
 import androidx.credentials.exceptions.GetCredentialCancellationException
 import androidx.credentials.exceptions.NoCredentialException
-import com.example.R
 import com.google.android.gms.tasks.Task
 import com.google.android.libraries.identity.googleid.GetGoogleIdOption
 import com.google.android.libraries.identity.googleid.GetSignInWithGoogleOption
 import com.google.android.libraries.identity.googleid.GoogleIdTokenCredential
 import com.google.android.libraries.identity.googleid.GoogleIdTokenCredential.Companion.TYPE_GOOGLE_ID_TOKEN_CREDENTIAL
 import com.google.firebase.Firebase
+import com.google.firebase.FirebaseApp
 import com.google.firebase.auth.FirebaseAuth
 import com.google.firebase.auth.FirebaseUser
 import com.google.firebase.auth.GoogleAuthProvider
@@ -26,6 +27,7 @@ import kotlinx.coroutines.NonCancellable
 import kotlinx.coroutines.channels.awaitClose
 import kotlinx.coroutines.flow.Flow
 import kotlinx.coroutines.flow.callbackFlow
+import kotlinx.coroutines.flow.flowOf
 import kotlinx.coroutines.launch
 import kotlinx.coroutines.suspendCancellableCoroutine
 import kotlinx.coroutines.withContext
@@ -55,6 +57,37 @@ internal fun FirebaseAuth.authStateFlow(): Flow<FirebaseUser?> = callbackFlow {
 object GoogleAuthHelper {
     private const val TAG = "Auth"
 
+    fun isFirebaseConfigured(context: Context): Boolean {
+        return runCatching { FirebaseApp.getApps(context.applicationContext).isNotEmpty() }
+            .getOrDefault(false)
+    }
+
+    fun safeCurrentUser(context: Context): FirebaseUser? {
+        if (!isFirebaseConfigured(context)) return null
+        return runCatching { Firebase.auth.currentUser }.getOrNull()
+    }
+
+    fun safeAuthStateFlow(context: Context): Flow<FirebaseUser?> {
+        if (!isFirebaseConfigured(context)) return flowOf(null)
+        return runCatching { Firebase.auth.authStateFlow() }.getOrElse { flowOf(null) }
+    }
+
+    @SuppressLint("DiscouragedApi")
+    private fun resolveWebClientId(context: Context): String? {
+        val appContext = context.applicationContext
+        val resId = appContext.resources.getIdentifier(
+            "default_web_client_id",
+            "string",
+            appContext.packageName
+        )
+        if (resId == 0) return null
+        return try {
+            appContext.getString(resId).takeIf { it.isNotBlank() }
+        } catch (_: Exception) {
+            null
+        }
+    }
+
     fun attemptAutoSignIn(
         context: Context,
         credentialManager: CredentialManager,
@@ -62,13 +95,16 @@ object GoogleAuthHelper {
         onUnauthenticated: () -> Unit,
         scope: CoroutineScope
     ) {
+        if (!isFirebaseConfigured(context)) {
+            onUnauthenticated()
+            return
+        }
         if (Firebase.auth.currentUser != null) {
             onAuthSuccess()
             return
         }
-        val clientId = try {
-            context.getString(R.string.default_web_client_id)
-        } catch (_: Exception) {
+        val clientId = resolveWebClientId(context)
+        if (clientId == null) {
             onUnauthenticated()
             return
         }
@@ -109,9 +145,12 @@ object GoogleAuthHelper {
         scope: CoroutineScope,
         onAuthCancelled: () -> Unit = {}
     ) {
-        val clientId = try {
-            context.getString(R.string.default_web_client_id)
-        } catch (_: Exception) {
+        if (!isFirebaseConfigured(context)) {
+            onAuthError("Firebase is not configured in this build. Add google-services.json to enable Online Squad.")
+            return
+        }
+        val clientId = resolveWebClientId(context)
+        if (clientId == null) {
             onAuthError("Google Sign-In configuration missing: default_web_client_id not found")
             return
         }
@@ -151,6 +190,7 @@ object GoogleAuthHelper {
     }
 
     fun signOut(
+        context: Context,
         credentialManager: CredentialManager,
         scope: CoroutineScope,
         onBeforeSignOut: suspend () -> Unit = {},
@@ -167,7 +207,9 @@ object GoogleAuthHelper {
                 } catch (e: Exception) {
                     Log.w(TAG, "Failed to clear credential state: ${e.message}")
                 } finally {
-                    Firebase.auth.signOut()
+                    if (isFirebaseConfigured(context)) {
+                        runCatching { Firebase.auth.signOut() }
+                    }
                     onSignOutComplete()
                 }
             }

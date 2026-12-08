@@ -152,6 +152,7 @@ fun OnlineHubScreen(
                         tint = ArcadeCoral,
                         onClick = {
                             GoogleAuthHelper.signOut(
+                                context = context,
                                 credentialManager = credentialManager,
                                 scope = scope
                             )

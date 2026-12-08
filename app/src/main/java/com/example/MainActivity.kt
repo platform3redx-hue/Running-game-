@@ -25,7 +25,6 @@ import com.example.game.online.GoogleAuthHelper
 import com.example.game.online.OnlineRepository
 import com.example.game.online.OnlineSessionCoordinator
 import com.example.game.online.OnlineViewModel
-import com.example.game.online.authStateFlow
 import com.example.game.ui.CharacterSelectScreen
 import com.example.game.ui.GameOverOverlay
 import com.example.game.ui.HudOverlay
@@ -36,8 +35,6 @@ import com.example.game.ui.PauseOverlay
 import com.example.game.ui.RunnerViewModel
 import com.example.game.ui.SettingsScreen
 import com.example.ui.theme.SuperRunnerTheme
-import com.google.firebase.Firebase
-import com.google.firebase.auth.auth
 
 class MainActivity : ComponentActivity() {
 
@@ -57,8 +54,8 @@ class MainActivity : ComponentActivity() {
                 val uiState by viewModel.uiState.collectAsStateWithLifecycle()
                 val authScope = rememberCoroutineScope()
                 val credentialManager = remember { CredentialManager.create(this@MainActivity) }
-                val currentUser by remember { Firebase.auth.authStateFlow() }
-                    .collectAsStateWithLifecycle(initialValue = Firebase.auth.currentUser)
+                val currentUser by remember { GoogleAuthHelper.safeAuthStateFlow(this@MainActivity) }
+                    .collectAsStateWithLifecycle(initialValue = GoogleAuthHelper.safeCurrentUser(this@MainActivity))
 
                 LaunchedEffect(Unit) {
                     GoogleAuthHelper.attemptAutoSignIn(
