@@ -66,6 +66,7 @@ private class GameGlSurfaceView(
 
     init {
         setEGLContextClientVersion(2)
+        preserveEGLContextOnPause = true
         setRenderer(RunnerGlRenderer(simulation))
         renderMode = RENDERMODE_CONTINUOUSLY
     }

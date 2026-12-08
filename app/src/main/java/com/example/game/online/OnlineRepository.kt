@@ -208,7 +208,8 @@ class OnlineRepository(
         return try {
             val userSnap = userRef.get().awaitTask()
             if (!userSnap.exists()) {
-                ensureProfileInitialized(safeName, selectedCharacter, highScore, totalCoins, totalRuns)
+                val initRes = ensureProfileInitialized(safeName, selectedCharacter, highScore, totalCoins, totalRuns)
+                if (initRes.isFailure) return initRes.map { }
                 if (!wonOnlineMatch) return Result.success(Unit)
             }
 
