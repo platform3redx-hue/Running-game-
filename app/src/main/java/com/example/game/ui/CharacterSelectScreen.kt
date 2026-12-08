@@ -7,6 +7,7 @@ import androidx.compose.foundation.border
 import androidx.compose.foundation.clickable
 import androidx.compose.foundation.layout.Arrangement
 import androidx.compose.foundation.layout.Box
+import androidx.compose.foundation.layout.BoxWithConstraints
 import androidx.compose.foundation.layout.Column
 import androidx.compose.foundation.layout.Row
 import androidx.compose.foundation.layout.Spacer
@@ -64,12 +65,13 @@ fun CharacterSelectScreen(
 
     val selected = uiState.selectedCharacter
 
-    Box(
+    BoxWithConstraints(
         modifier = Modifier
             .fillMaxSize()
             .windowInsetsPadding(WindowInsets.safeDrawing)
             .padding(horizontal = 16.dp, vertical = 12.dp)
     ) {
+        val gridHeight = if (maxHeight < 540.dp) 124.dp else 198.dp
         Column(
             modifier = Modifier
                 .fillMaxSize()
@@ -156,7 +158,7 @@ fun CharacterSelectScreen(
                         columns = GridCells.Fixed(2),
                         horizontalArrangement = Arrangement.spacedBy(10.dp),
                         verticalArrangement = Arrangement.spacedBy(10.dp),
-                        modifier = Modifier.height(198.dp)
+                        modifier = Modifier.height(gridHeight)
                     ) {
                         items(RunnerCharacter.entries) { character ->
                             val isSelected = character == selected

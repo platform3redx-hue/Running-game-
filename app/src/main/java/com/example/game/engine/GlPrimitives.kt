@@ -10,12 +10,14 @@ import android.graphics.Shader
 import android.opengl.GLES20
 import android.opengl.GLUtils
 import android.opengl.Matrix
+import android.util.Log
 import java.nio.ByteBuffer
 import java.nio.ByteOrder
 import java.nio.FloatBuffer
 import kotlin.math.PI
 import kotlin.math.cos
 import kotlin.math.sin
+import kotlin.math.sqrt
 import kotlin.random.Random
 
 /**
@@ -100,6 +102,13 @@ class GlPrimitives {
         GLES20.glAttachShader(programId, vertexShader)
         GLES20.glAttachShader(programId, fragmentShader)
         GLES20.glLinkProgram(programId)
+        val linkStatus = IntArray(1)
+        GLES20.glGetProgramiv(programId, GLES20.GL_LINK_STATUS, linkStatus, 0)
+        if (linkStatus[0] == 0) {
+            Log.e("GlPrimitives", "Program link error: ${GLES20.glGetProgramInfoLog(programId)}")
+        }
+        GLES20.glDeleteShader(vertexShader)
+        GLES20.glDeleteShader(fragmentShader)
 
         aPositionLoc = GLES20.glGetAttribLocation(programId, "aPosition")
         aNormalLoc = GLES20.glGetAttribLocation(programId, "aNormal")
@@ -365,6 +374,11 @@ class GlPrimitives {
         val shader = GLES20.glCreateShader(type)
         GLES20.glShaderSource(shader, src)
         GLES20.glCompileShader(shader)
+        val compiled = IntArray(1)
+        GLES20.glGetShaderiv(shader, GLES20.GL_COMPILE_STATUS, compiled, 0)
+        if (compiled[0] == 0) {
+            Log.e("GlPrimitives", "Shader compile error: ${GLES20.glGetShaderInfoLog(shader)}")
+        }
         return shader
     }
 
@@ -709,16 +723,20 @@ class GlPrimitives {
                 val cx0 = cos(th0); val sz0 = sin(th0)
                 val cx1 = cos(th1); val sz1 = sin(th1)
 
-                val ny0 = ((t0 - 0.5f) * 0.45f)
-                val ny1 = ((t1 - 0.5f) * 0.45f)
+                val ny0 = (t0 - 0.5f) * 0.45f
+                val ny1 = (t1 - 0.5f) * 0.45f
+                val len00 = sqrt(cx0 * cx0 + ny0 * ny0 + sz0 * sz0).coerceAtLeast(0.001f)
+                val len01 = sqrt(cx1 * cx1 + ny0 * ny0 + sz1 * sz1).coerceAtLeast(0.001f)
+                val len10 = sqrt(cx0 * cx0 + ny1 * ny1 + sz0 * sz0).coerceAtLeast(0.001f)
+                val len11 = sqrt(cx1 * cx1 + ny1 * ny1 + sz1 * sz1).coerceAtLeast(0.001f)
 
-                addV(verts, r0 * cx0, y0, r0 * sz0, cx0, ny0, sz0, 0f, t0)
-                addV(verts, r1 * cx1, y1, r1 * sz1, cx1, ny1, sz1, 1f, t1)
-                addV(verts, r0 * cx1, y0, r0 * sz1, cx1, ny0, sz1, 1f, t0)
+                addV(verts, r0 * cx0, y0, r0 * sz0, cx0 / len00, ny0 / len00, sz0 / len00, 0f, t0)
+                addV(verts, r1 * cx1, y1, r1 * sz1, cx1 / len11, ny1 / len11, sz1 / len11, 1f, t1)
+                addV(verts, r0 * cx1, y0, r0 * sz1, cx1 / len01, ny0 / len01, sz1 / len01, 1f, t0)
 
-                addV(verts, r0 * cx0, y0, r0 * sz0, cx0, ny0, sz0, 0f, t0)
-                addV(verts, r1 * cx0, y1, r1 * sz0, cx0, ny1, sz0, 0f, t1)
-                addV(verts, r1 * cx1, y1, r1 * sz1, cx1, ny1, sz1, 1f, t1)
+                addV(verts, r0 * cx0, y0, r0 * sz0, cx0 / len00, ny0 / len00, sz0 / len00, 0f, t0)
+                addV(verts, r1 * cx0, y1, r1 * sz0, cx0 / len10, ny1 / len10, sz0 / len10, 0f, t1)
+                addV(verts, r1 * cx1, y1, r1 * sz1, cx1 / len11, ny1 / len11, sz1 / len11, 1f, t1)
             }
         }
         capsuleVertexCount = verts.size / 8
@@ -779,12 +797,16 @@ class GlPrimitives {
             val a1 = (2.0 * PI * (i + 1) / segments).toFloat()
             val x0 = r * cos(a0); val z0 = r * sin(a0)
             val x1 = r * cos(a1); val z1 = r * sin(a1)
-            val mx = cos((a0 + a1) * 0.5f)
-            val mz = sin((a0 + a1) * 0.5f)
+            val rawMx = cos((a0 + a1) * 0.5f)
+            val rawMz = sin((a0 + a1) * 0.5f)
+            val cLen = sqrt(rawMx * rawMx + 0.45f * 0.45f + rawMz * rawMz).coerceAtLeast(0.001f)
+            val mx = rawMx / cLen
+            val my = 0.45f / cLen
+            val mz = rawMz / cLen
 
-            addV(verts, x0, -0.5f, z0, mx, 0.45f, mz, 0f, 1f)
-            addV(verts, x1, -0.5f, z1, mx, 0.45f, mz, 1f, 1f)
-            addV(verts, 0f,  0.5f, 0f, mx, 0.45f, mz, 0.5f, 0f)
+            addV(verts, x0, -0.5f, z0, mx, my, mz, 0f, 1f)
+            addV(verts, x1, -0.5f, z1, mx, my, mz, 1f, 1f)
+            addV(verts, 0f,  0.5f, 0f, mx, my, mz, 0.5f, 0f)
 
             addV(verts, 0f, -0.5f, 0f, 0f, -1f, 0f, 0.5f, 0.5f)
             addV(verts, x1, -0.5f, z1, 0f, -1f, 0f, 1f, 1f)
@@ -896,11 +918,12 @@ class GlPrimitives {
                 vec3 h = normalize(l + v);
                 float diff = max(dot(n, l), 0.0);
                 float fillDiff = max(dot(n, fillL), 0.0);
-                float spec = pow(max(dot(n, h), 0.0), 36.0) * uSpecular * 1.35;
-                float clearcoat = pow(max(dot(n, h), 0.0), 72.0) * uSpecular * 0.65;
+                float halfDot = max(dot(n, h), 0.0001);
+                float spec = pow(halfDot, 36.0) * uSpecular * 1.35;
+                float clearcoat = pow(halfDot, 72.0) * uSpecular * 0.65;
                 float hemi = 0.5 + 0.5 * n.y;
-                float viewDot = max(dot(n, v), 0.0);
-                float fresnel = pow(1.0 - viewDot, 2.8) * uRimBoost;
+                float viewDot = clamp(dot(n, v), 0.0, 1.0);
+                float fresnel = pow(max(1.0 - viewDot, 0.0001), 2.8) * uRimBoost;
                 float wrapDiff = max((dot(n, l) + 0.45) / 1.45, 0.0);
                 vec3 sssTint = vec3(0.95, 0.42, 0.30) * (wrapDiff * (1.0 - diff) * uSubsurface * 0.55);
                 vec4 texel = texture2D(uTexture, vTexCoord * uTexScale);

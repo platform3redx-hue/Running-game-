@@ -3,7 +3,9 @@ package com.example.game.audio
 import android.media.AudioAttributes
 import android.media.AudioFormat
 import android.media.AudioTrack
-import java.util.concurrent.Executors
+import java.util.concurrent.ArrayBlockingQueue
+import java.util.concurrent.ThreadPoolExecutor
+import java.util.concurrent.TimeUnit
 import java.util.concurrent.atomic.AtomicBoolean
 import java.util.concurrent.atomic.AtomicLong
 import kotlin.math.PI
@@ -18,7 +20,14 @@ import kotlin.math.sin
 class SoundEngine {
 
     private val sampleRate = 22050
-    private val sfxExecutor = Executors.newFixedThreadPool(4)
+    private val sfxExecutor = ThreadPoolExecutor(
+        2,
+        6,
+        10L,
+        TimeUnit.SECONDS,
+        ArrayBlockingQueue(6),
+        ThreadPoolExecutor.DiscardOldestPolicy()
+    )
     private val lastCoinMs = AtomicLong(0L)
     private val isShutDown = AtomicBoolean(false)
 

@@ -69,16 +69,13 @@ class RunnerViewModel(application: Application) : AndroidViewModel(application) 
             prefsRepo.savedProgressFlow.collect { saved ->
                 soundEngine.soundEnabled.set(saved.soundEnabled)
                 soundEngine.musicEnabled.set(saved.musicEnabled)
-                simulation.selectedCharacter = saved.selectedCharacter
-                simulation.startBiome = saved.selectedStartBiome
-                simulation.autoCycleBiomes = saved.autoCycleBiomes
+                simulation.setSelectedCharacterState(saved.selectedCharacter)
+                simulation.setAutoCycleBiomesState(saved.autoCycleBiomes)
                 val currentScreen = _uiState.value.screen
-                if (currentScreen != GameScreen.PLAYING &&
+                val shouldReset = currentScreen != GameScreen.PLAYING &&
                     currentScreen != GameScreen.PAUSED &&
                     currentScreen != GameScreen.GAME_OVER
-                ) {
-                    simulation.resetShowcaseWorld()
-                }
+                simulation.setStartBiomeState(saved.selectedStartBiome, resetShowcase = shouldReset)
                 _uiState.update { state ->
                     state.copy(
                         highScore = saved.highScore,
@@ -193,19 +190,19 @@ class RunnerViewModel(application: Application) : AndroidViewModel(application) 
 
     fun openCharacterSelect() {
         soundEngine.playUiClick()
-        simulation.screen = GameScreen.CHARACTER_SELECT
+        simulation.setScreenState(GameScreen.CHARACTER_SELECT)
         _uiState.update { it.copy(screen = GameScreen.CHARACTER_SELECT) }
     }
 
     fun openSettings() {
         soundEngine.playUiClick()
-        simulation.screen = GameScreen.SETTINGS
+        simulation.setScreenState(GameScreen.SETTINGS)
         _uiState.update { it.copy(screen = GameScreen.SETTINGS) }
     }
 
     fun openOnlineHub() {
         soundEngine.playUiClick()
-        simulation.screen = GameScreen.ONLINE_HUB
+        simulation.setScreenState(GameScreen.ONLINE_HUB)
         _uiState.update { it.copy(screen = GameScreen.ONLINE_HUB, isOnlineMatch = false, onlineRival = null) }
     }
 
@@ -233,7 +230,7 @@ class RunnerViewModel(application: Application) : AndroidViewModel(application) 
 
     fun selectCharacter(character: RunnerCharacter) {
         soundEngine.playUiClick()
-        simulation.selectedCharacter = character
+        simulation.setSelectedCharacterState(character)
         viewModelScope.launch {
             prefsRepo.setSelectedCharacter(character)
         }
@@ -241,8 +238,7 @@ class RunnerViewModel(application: Application) : AndroidViewModel(application) 
 
     fun selectStartBiome(biome: BiomeWorld) {
         soundEngine.playUiClick()
-        simulation.startBiome = biome
-        simulation.resetShowcaseWorld()
+        simulation.setStartBiomeState(biome, resetShowcase = true)
         viewModelScope.launch {
             prefsRepo.setSelectedStartBiome(biome)
         }
@@ -250,7 +246,7 @@ class RunnerViewModel(application: Application) : AndroidViewModel(application) 
 
     fun setAutoCycleBiomes(autoCycle: Boolean) {
         soundEngine.playUiClick()
-        simulation.autoCycleBiomes = autoCycle
+        simulation.setAutoCycleBiomesState(autoCycle)
         viewModelScope.launch {
             prefsRepo.setAutoCycleBiomes(autoCycle)
         }

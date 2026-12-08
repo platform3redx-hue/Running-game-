@@ -204,7 +204,14 @@ class OnlineRepository(
         val gameUid = GameUidGenerator.fromFirebaseUid(uid)
         val safeName = displayNameRaw.trim().ifBlank { "Runner" }.take(30)
         val userRef = db.collection("users").document(uid)
+        val dirRef = db.collection("playerDirectory").document(gameUid)
         return try {
+            val userSnap = userRef.get().awaitTask()
+            if (!userSnap.exists()) {
+                ensureProfileInitialized(safeName, selectedCharacter, highScore, totalCoins, totalRuns)
+                if (!wonOnlineMatch) return Result.success(Unit)
+            }
+
             val updates = mutableMapOf<String, Any>(
                 "displayName" to safeName,
                 "selectedCharacter" to selectedCharacter.name,
@@ -218,15 +225,18 @@ class OnlineRepository(
             }
             userRef.update(updates).awaitTask()
 
-            db.collection("playerDirectory").document(gameUid).update(
-                mapOf(
-                    "displayName" to safeName,
-                    "selectedCharacter" to selectedCharacter.name,
-                    "highScore" to highScore.toLong().coerceAtLeast(0L),
-                    "status" to status,
-                    "updatedAt" to FieldValue.serverTimestamp()
-                )
-            ).awaitTask()
+            val dirSnap = dirRef.get().awaitTask()
+            if (dirSnap.exists()) {
+                dirRef.update(
+                    mapOf(
+                        "displayName" to safeName,
+                        "selectedCharacter" to selectedCharacter.name,
+                        "highScore" to highScore.toLong().coerceAtLeast(0L),
+                        "status" to status,
+                        "updatedAt" to FieldValue.serverTimestamp()
+                    )
+                ).awaitTask()
+            }
             Result.success(Unit)
         } catch (e: CancellationException) {
             throw e

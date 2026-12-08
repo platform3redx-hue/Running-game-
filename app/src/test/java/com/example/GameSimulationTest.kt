@@ -147,4 +147,23 @@ class GameSimulationTest {
         assertEquals(GameScreen.GAME_OVER, sim.screen)
         assertEquals(RunnerAnimState.GAME_OVER_DOWN, sim.currentRunnerAnimState())
     }
+
+    @Test
+    fun synchronizedOnlineSnapshotReflectsLiveState() {
+        val sound = SoundEngine().apply {
+            soundEnabled.set(false)
+            musicEnabled.set(false)
+        }
+        val sim = GameSimulation(sound)
+        sim.setSelectedCharacterState(RunnerCharacter.GOJO)
+        assertEquals(RunnerCharacter.GOJO, sim.selectedCharacter)
+
+        sim.startNewRun(seed = 9001, isOnlineMatch = true)
+        sim.swipeRight()
+        sim.step(0.04f)
+        val snap = sim.captureOnlineTickSnapshot()
+        assertEquals(1, snap.lane)
+        assertTrue(snap.score >= 0)
+        assertEquals(RunnerAnimState.TURNING_RIGHT.name, snap.animName)
+    }
 }

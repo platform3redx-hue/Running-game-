@@ -14,9 +14,9 @@ import androidx.compose.foundation.layout.width
 import androidx.compose.foundation.shape.CircleShape
 import androidx.compose.foundation.shape.RoundedCornerShape
 import androidx.compose.material.icons.Icons
+import androidx.compose.material.icons.automirrored.rounded.DirectionsRun
 import androidx.compose.material.icons.rounded.AutoAwesome
 import androidx.compose.material.icons.rounded.Bolt
-import androidx.compose.material.icons.rounded.DirectionsRun
 import androidx.compose.material.icons.rounded.EmojiEvents
 import androidx.compose.material.icons.rounded.MonetizationOn
 import androidx.compose.material.icons.rounded.RocketLaunch
@@ -183,7 +183,7 @@ fun RoundIconControlButton(
 fun powerUpIcon(type: PowerUpType): ImageVector = when (type) {
     PowerUpType.COIN_MAGNET -> Icons.Rounded.Bolt
     PowerUpType.JETPACK -> Icons.Rounded.RocketLaunch
-    PowerUpType.SUPER_SNEAKERS -> Icons.Rounded.DirectionsRun
+    PowerUpType.SUPER_SNEAKERS -> Icons.AutoMirrored.Rounded.DirectionsRun
     PowerUpType.DOUBLE_SCORE -> Icons.Rounded.AutoAwesome
     PowerUpType.HOVERBOARD -> Icons.Rounded.Skateboarding
     PowerUpType.SHIELD -> Icons.Rounded.Shield

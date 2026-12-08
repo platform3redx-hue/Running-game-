@@ -1,18 +1,9 @@
 <resources>
     <string name="app_name">Super Runner 3D</string>
     <string name="action_play">RUN NOW</string>
-    <string name="action_characters">RUNNERS</string>
-    <string name="action_settings">SETTINGS</string>
-    <string name="action_pause">Pause</string>
     <string name="action_resume">RESUME</string>
     <string name="action_restart">PLAY AGAIN</string>
     <string name="action_home">HOME</string>
-    <string name="label_score">SCORE</string>
-    <string name="label_high_score">BEST</string>
-    <string name="label_coins">COINS</string>
-    <string name="label_distance">DISTANCE</string>
-    <string name="label_sound">Sound Effects</string>
-    <string name="label_music">Arcade Beat</string>
     <string name="label_new_record">NEW HIGH SCORE!</string>
     <string name="label_caught">CAUGHT BY POLICE!</string>
     <string name="label_crashed">WIPED OUT!</string>

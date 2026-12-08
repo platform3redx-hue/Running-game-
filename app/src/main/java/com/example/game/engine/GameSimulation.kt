@@ -25,6 +25,15 @@ data class HudSnapshot(
     val showSwipeHint: Boolean
 )
 
+data class OnlineTickSnapshot(
+    val lane: Int,
+    val y: Float,
+    val score: Int,
+    val distance: Int,
+    val coins: Int,
+    val animName: String
+)
+
 /**
  * Thread-safe, deterministic real-time 3D endless runner simulation.
  * Synchronizes state between the Main UI thread (swipes, menu actions) and the OpenGL ES render thread.
@@ -276,6 +285,36 @@ class GameSimulation(
         resetShowcaseWorld()
     }
 
+    fun setScreenState(newScreen: GameScreen) = synchronized(renderLock) {
+        screen = newScreen
+    }
+
+    fun setSelectedCharacterState(character: RunnerCharacter) = synchronized(renderLock) {
+        selectedCharacter = character
+    }
+
+    fun setStartBiomeState(biome: BiomeWorld, resetShowcase: Boolean) = synchronized(renderLock) {
+        startBiome = biome
+        if (resetShowcase) {
+            resetShowcaseWorld()
+        }
+    }
+
+    fun setAutoCycleBiomesState(autoCycle: Boolean) = synchronized(renderLock) {
+        autoCycleBiomes = autoCycle
+    }
+
+    fun captureOnlineTickSnapshot(): OnlineTickSnapshot = synchronized(renderLock) {
+        OnlineTickSnapshot(
+            lane = playerLane,
+            y = playerY,
+            score = scoreFloat.toInt(),
+            distance = distanceFloat.toInt(),
+            coins = runCoins,
+            animName = currentRunnerAnimState().name
+        )
+    }
+
     fun swipeLeft() = synchronized(renderLock) {
         if (screen != GameScreen.PLAYING || gameOverDelayTimer >= 0f) return@synchronized
         if (playerLane > -1) {
@@ -330,10 +369,12 @@ class GameSimulation(
         }
     }
 
-    fun hasPowerUp(type: PowerUpType): Boolean = (powerUpTimers[type] ?: 0f) > 0f
+    fun hasPowerUp(type: PowerUpType): Boolean = synchronized(renderLock) {
+        (powerUpTimers[type] ?: 0f) > 0f
+    }
 
-    fun currentRunnerAnimState(): RunnerAnimState {
-        return when {
+    fun currentRunnerAnimState(): RunnerAnimState = synchronized(renderLock) {
+        when {
             gameOverDelayTimer >= 0f -> RunnerAnimState.FALLING_CAUGHT
             screen == GameScreen.GAME_OVER -> RunnerAnimState.GAME_OVER_DOWN
             screen == GameScreen.MAIN_MENU ||

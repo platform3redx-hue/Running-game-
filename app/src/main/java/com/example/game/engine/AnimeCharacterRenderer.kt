@@ -125,7 +125,7 @@ internal class AnimeCharacterRenderer(private val gl: GlPrimitives) {
             r = 0.66f, g = 0.18f, b = 1.0f,
             a = 0.62f,
             rotY = yawDeg,
-            rotZ = animTime * 120f,
+            rotZ = (animTime * 120f) % 360f,
             emissive = 0.85f
         )
         GLES20.glDepthMask(true)
@@ -193,10 +193,10 @@ internal class AnimeCharacterRenderer(private val gl: GlPrimitives) {
         val oy2 = torsoY + 0.28f - sin(animTime * 5f) * 0.10f
 
         gl.drawSphereApprox(ox1, oy1, oz1, 0.10f, 0.22f, 0.90f, 1.0f, emissive = 0.95f)
-        gl.drawTorus(ox1, oy1, oz1, 0.17f, 0.45f, 0.96f, 1.0f, a = 0.72f, rotX = 65f, rotY = animTime * 220f, emissive = 0.85f)
+        gl.drawTorus(ox1, oy1, oz1, 0.17f, 0.45f, 0.96f, 1.0f, a = 0.72f, rotX = 65f, rotY = (animTime * 220f) % 360f, emissive = 0.85f)
 
         gl.drawSphereApprox(ox2, oy2, oz2, 0.10f, 0.98f, 0.18f, 0.36f, emissive = 0.95f)
-        gl.drawTorus(ox2, oy2, oz2, 0.17f, 1.0f, 0.42f, 0.52f, a = 0.72f, rotX = -65f, rotY = -animTime * 220f, emissive = 0.85f)
+        gl.drawTorus(ox2, oy2, oz2, 0.17f, 1.0f, 0.42f, 0.52f, a = 0.72f, rotX = -65f, rotY = (-animTime * 220f) % 360f, emissive = 0.85f)
     }
 
     fun drawKakashi(
@@ -271,8 +271,8 @@ internal class AnimeCharacterRenderer(private val gl: GlPrimitives) {
         val bz = lz(0.36f, boltSwing)
         val pulse = 0.11f + abs(sin(animTime * 32f)) * 0.05f
         gl.drawSphereApprox(bx, by, bz, pulse, 0.72f, 0.96f, 1.0f, emissive = 1.0f)
-        gl.drawTorus(bx, by, bz, pulse * 1.65f, 0.20f, 0.85f, 1.0f, a = 0.75f, rotX = animTime * 540f, rotY = animTime * 420f, emissive = 0.98f)
-        gl.drawTorus(bx, by, bz, pulse * 1.45f, 0.45f, 0.95f, 1.0f, a = 0.65f, rotX = -animTime * 480f, rotZ = animTime * 610f, emissive = 0.98f)
+        gl.drawTorus(bx, by, bz, pulse * 1.65f, 0.20f, 0.85f, 1.0f, a = 0.75f, rotX = (animTime * 540f) % 360f, rotY = (animTime * 420f) % 360f, emissive = 0.98f)
+        gl.drawTorus(bx, by, bz, pulse * 1.45f, 0.45f, 0.95f, 1.0f, a = 0.65f, rotX = (-animTime * 480f) % 360f, rotZ = (animTime * 610f) % 360f, emissive = 0.98f)
     }
 
     fun drawItachi(
@@ -308,7 +308,7 @@ internal class AnimeCharacterRenderer(private val gl: GlPrimitives) {
             rotX = bodyPitch, rotY = yawDeg, rotZ = bodyRoll, specular = 0.26f,
             textureId = gl.texAkatsukiCloak, texScaleU = 2f, texScaleV = 1.4f
         )
-        val skirtY = baseY + 0.64f + footOffsetY
+        val skirtY = maxOf(0.38f, baseY + 0.64f + footOffsetY)
         gl.drawBox(
             lx(0f, -0.18f), skirtY, lz(0f, -0.18f),
             0.58f, 0.66f, 0.06f,

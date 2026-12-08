@@ -93,10 +93,11 @@ class CharacterRenderer(private val gl: GlPrimitives) {
                 capeWave = 26f
             }
             RunnerAnimState.SLIDING -> {
-                bodyBob = -0.64f
-                bodyPitch = -64f
-                legSwing = 44f
-                armSwing = -38f
+                bodyBob = -0.34f
+                bodyPitch = -48f
+                legSwing = 68f
+                armSwing = -36f
+                kneeFlex = 10f
             }
             RunnerAnimState.COLLISION_STUMBLE -> {
                 bodyBob = -0.10f + sin(animTime * 28f) * 0.06f
@@ -108,20 +109,20 @@ class CharacterRenderer(private val gl: GlPrimitives) {
                 kneeFlex = 36f
             }
             RunnerAnimState.FALLING_CAUGHT -> {
-                bodyBob = -0.24f
-                bodyPitch = 40f
+                bodyBob = -0.22f
+                bodyPitch = 38f
                 bodyRoll = sin(animTime * 20f) * 18f
                 legSwing = sin(animTime * 24f) * 28f
                 armSwing = -76f
             }
             RunnerAnimState.GAME_OVER_DOWN -> {
-                bodyBob = -0.56f
-                bodyPitch = -48f
+                bodyBob = -0.38f
+                bodyPitch = -42f
                 bodyRoll = 8f
                 turnYawOffset = sin(animTime * 4f) * 6f
-                legSwing = 54f
+                legSwing = 56f
                 armSwing = -20f
-                kneeFlex = 18f
+                kneeFlex = 24f
                 capeWave = 4f
             }
             RunnerAnimState.JETPACK_FLY -> {
@@ -198,8 +199,15 @@ class CharacterRenderer(private val gl: GlPrimitives) {
             else -> pB * 0.75f
         }
 
+        val rightLegSwing = when (state) {
+            RunnerAnimState.SLIDING -> legSwing * 0.85f
+            RunnerAnimState.GAME_OVER_DOWN -> legSwing * 0.72f
+            RunnerAnimState.JUMPING -> -16f
+            RunnerAnimState.HOVERBOARD_RIDE -> -12f
+            else -> -legSwing - kneeFlex * 0.45f
+        }
         drawArticulatedLeg(-1f, legSwing, kneeFlex, bodyPitch, bodyRoll, effectiveYaw, baseY + footOffsetY, pantsR, pantsG, pantsB, shoeR, shoeG, shoeB, skinR, skinG, skinB, shoeScale, hasSneakers, isShinobiSandal, ::lx, ::lz)
-        drawArticulatedLeg(1f, -legSwing - kneeFlex * 0.45f, kneeFlex, bodyPitch, bodyRoll, effectiveYaw, baseY + footOffsetY, pantsR, pantsG, pantsB, shoeR, shoeG, shoeB, skinR, skinG, skinB, shoeScale, hasSneakers, isShinobiSandal, ::lx, ::lz)
+        drawArticulatedLeg(1f, rightLegSwing, kneeFlex, bodyPitch, bodyRoll, effectiveYaw, baseY + footOffsetY, pantsR, pantsG, pantsB, shoeR, shoeG, shoeB, skinR, skinG, skinB, shoeScale, hasSneakers, isShinobiSandal, ::lx, ::lz)
 
         // Athletic Pelvis & Tapered Chest Torso with woven 3D cloth texture
         val pelvisY = baseY + 0.80f + footOffsetY
@@ -234,13 +242,13 @@ class CharacterRenderer(private val gl: GlPrimitives) {
 
         // Sculpted Realistic Human Head (Cranium, Tapered Jawline/Chin, Nose Bridge, Ears & Neck)
         val slideHeadBack = when (state) {
-            RunnerAnimState.SLIDING -> -0.34f
-            RunnerAnimState.GAME_OVER_DOWN -> -0.28f
+            RunnerAnimState.SLIDING -> -0.30f
+            RunnerAnimState.GAME_OVER_DOWN -> -0.26f
             else -> 0f
         }
         val slideHeadDrop = when (state) {
-            RunnerAnimState.SLIDING -> -0.30f
-            RunnerAnimState.GAME_OVER_DOWN -> -0.22f
+            RunnerAnimState.SLIDING -> -0.18f
+            RunnerAnimState.GAME_OVER_DOWN -> -0.14f
             else -> 0f
         }
         val headY = baseY + 1.62f + footOffsetY + slideHeadDrop
@@ -267,7 +275,7 @@ class CharacterRenderer(private val gl: GlPrimitives) {
                 drawRealisticEyes(headX, headY, headZ, effectiveYaw, 0.24f, 0.55f, 0.95f, 0.10f)
                 gl.drawSphereApprox(headX, headY + 0.14f, headZ, 0.22f, 0.96f, 0.24f, 0.24f, rotY = effectiveYaw, scaleY = 0.66f, specular = 0.3f, textureId = gl.texFabric)
                 gl.drawBox(hx(0f, 0.20f), headY + 0.11f, hz(0f, 0.20f), 0.28f, 0.035f, 0.16f, 1.0f, 0.85f, 0.14f, rotY = effectiveYaw)
-                gl.drawBox(headX, headY + 0.29f, headZ, 0.44f, 0.028f, 0.065f, 0.15f, 0.90f, 0.98f, rotY = animTime * 720f, emissive = 0.25f)
+                gl.drawBox(headX, headY + 0.29f, headZ, 0.44f, 0.028f, 0.065f, 0.15f, 0.90f, 0.98f, rotY = (animTime * 720f) % 360f, emissive = 0.25f)
                 gl.drawBox(lx(0f, -0.22f), torsoY - 0.08f, lz(0f, -0.22f), 0.46f, 0.72f, 0.04f, 0.18f, 0.85f, 0.78f, rotX = 24f + capeWave, rotY = effectiveYaw, textureId = gl.texFabric)
             }
             RunnerCharacter.SUPER_KID -> {
@@ -282,7 +290,7 @@ class CharacterRenderer(private val gl: GlPrimitives) {
                 drawRealisticEyes(headX, headY, headZ, effectiveYaw, 0.25f, 0.95f, 1.0f, 0.75f)
                 gl.drawSphereApprox(headX, headY + 0.12f, headZ, 0.225f, 0.96f, 0.98f, 1.0f, rotY = effectiveYaw, scaleY = 0.80f, textureId = gl.texHair)
                 gl.drawCone(hx(0f, 0.14f), headY - 0.22f, hz(0f, 0.14f), 0.10f, 0.24f, 0.96f, 0.98f, 1.0f, rotX = 180f, rotY = effectiveYaw, textureId = gl.texHair)
-                gl.drawTorus(hx(0f, -0.32f), headY + 0.14f, hz(0f, -0.32f), 0.36f, 0.20f, 0.92f, 1.0f, a = 0.85f, rotY = effectiveYaw, rotZ = animTime * 160f, emissive = 0.75f)
+                gl.drawTorus(hx(0f, -0.32f), headY + 0.14f, hz(0f, -0.32f), 0.36f, 0.20f, 0.92f, 1.0f, a = 0.85f, rotY = effectiveYaw, rotZ = (animTime * 160f) % 360f, emissive = 0.75f)
                 gl.drawCylinder(x, baseY + 0.64f + footOffsetY, z, 0.26f, 0.34f, 0.20f, 0.10f, 0.52f, 0.85f, rotX = bodyPitch * 0.5f, rotY = effectiveYaw, textureId = gl.texFabric)
             }
             RunnerCharacter.SILVER_NINJA -> {
@@ -314,7 +322,7 @@ class CharacterRenderer(private val gl: GlPrimitives) {
 
         if (hasShield) {
             GLES20.glDepthMask(false)
-            gl.drawSphereApprox(x, baseY + 1.0f + footOffsetY, z, 1.06f, 0.08f, 0.90f, 1.0f, a = 0.24f, rotY = animTime * 90f, emissive = 0.55f)
+            gl.drawSphereApprox(x, baseY + 1.0f + footOffsetY, z, 1.06f, 0.08f, 0.90f, 1.0f, a = 0.24f, rotY = (animTime * 90f) % 360f, emissive = 0.55f)
             GLES20.glDepthMask(true)
         }
     }

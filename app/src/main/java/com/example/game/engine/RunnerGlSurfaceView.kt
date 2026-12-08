@@ -1,5 +1,6 @@
 package com.example.game.engine
 
+import android.annotation.SuppressLint
 import android.content.Context
 import android.opengl.GLSurfaceView
 import android.view.MotionEvent
@@ -52,6 +53,7 @@ fun RunnerGlSurfaceView(
     )
 }
 
+@SuppressLint("ViewConstructor")
 private class GameGlSurfaceView(
     context: Context,
     private val simulation: GameSimulation

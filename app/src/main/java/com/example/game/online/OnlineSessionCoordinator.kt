@@ -40,15 +40,37 @@ fun OnlineSessionCoordinator(
     }
 
     val matches = (matchesState as? OnlineUiState.Success)?.data.orEmpty()
-    val racingMatch = matches.firstOrNull { it.status == "RACING" }
+
+    // Finalize any orphaned match where both runners are down but status is still RACING
+    val staleFinishedMatch = matches.firstOrNull { it.status == "RACING" && !it.hostAlive && !it.guestAlive }
+    LaunchedEffect(staleFinishedMatch?.id) {
+        val m = staleFinishedMatch ?: return@LaunchedEffect
+        val isHost = m.hostUid == user.uid
+        onlineViewModel.pushTick(
+            match = m,
+            lane = (if (isHost) m.hostLane else m.guestLane).toInt(),
+            y = 0f,
+            score = (if (isHost) m.hostScore else m.guestScore).toInt(),
+            distance = (if (isHost) m.hostDistance else m.guestDistance).toInt(),
+            coins = (if (isHost) m.hostCoins else m.guestCoins).toInt(),
+            animName = "GAME_OVER_DOWN",
+            alive = false,
+            character = uiState.selectedCharacter
+        )
+    }
+
+    val racingMatch = matches.firstOrNull { it.status == "RACING" && (it.hostAlive || it.guestAlive) }
     val currentMatch = matches.firstOrNull { it.id == activeLaunchedMatchId } ?: racingMatch
 
     // Auto-start 2P synchronized run when any invited/accepted match enters RACING
     LaunchedEffect(racingMatch?.id, racingMatch?.status) {
         if (racingMatch != null && activeLaunchedMatchId != racingMatch.id) {
+            val isHost = racingMatch.hostUid == user.uid
+            val myAlive = if (isHost) racingMatch.hostAlive else racingMatch.guestAlive
+            if (!myAlive) return@LaunchedEffect
+
             activeLaunchedMatchId = racingMatch.id
             lastReportedMatchResultId = null
-            val isHost = racingMatch.hostUid == user.uid
             val rivalName = if (isHost) racingMatch.guestName else racingMatch.hostName
             val rivalCharName = if (isHost) racingMatch.guestCharacter else racingMatch.hostCharacter
             val rivalChar = RunnerCharacter.entries.firstOrNull { it.name == rivalCharName } ?: RunnerCharacter.GOJO
@@ -104,36 +126,36 @@ fun OnlineSessionCoordinator(
         }
     }
 
-    // Stream local runner state every ~250ms while racing online
-    LaunchedEffect(uiState.screen, uiState.isOnlineMatch, currentMatch?.id) {
+    // Stream local runner state every ~250ms while racing online; also finalize cleanly if rival dies after us
+    LaunchedEffect(uiState.screen, uiState.isOnlineMatch, currentMatch?.id, currentMatch?.hostAlive, currentMatch?.guestAlive) {
         val match = currentMatch ?: return@LaunchedEffect
         if (!uiState.isOnlineMatch || match.status != "RACING") return@LaunchedEffect
         if (uiState.screen == GameScreen.PLAYING) {
             while (true) {
-                val sim = runnerViewModel.simulation
+                val snap = runnerViewModel.simulation.captureOnlineTickSnapshot()
                 onlineViewModel.pushTick(
                     match = match,
-                    lane = sim.playerLane,
-                    y = sim.playerY,
-                    score = sim.scoreFloat.toInt(),
-                    distance = sim.distanceFloat.toInt(),
-                    coins = sim.runCoins,
-                    animName = sim.currentRunnerAnimState().name,
+                    lane = snap.lane,
+                    y = snap.y,
+                    score = snap.score,
+                    distance = snap.distance,
+                    coins = snap.coins,
+                    animName = snap.animName,
                     alive = true,
                     character = uiState.selectedCharacter
                 )
                 delay(250L)
             }
         } else if (uiState.screen == GameScreen.GAME_OVER) {
-            val sim = runnerViewModel.simulation
+            val snap = runnerViewModel.simulation.captureOnlineTickSnapshot()
             onlineViewModel.pushTick(
                 match = match,
-                lane = sim.playerLane,
-                y = sim.playerY,
+                lane = snap.lane,
+                y = snap.y,
                 score = uiState.score,
                 distance = uiState.distanceMeters,
                 coins = uiState.runCoins,
-                animName = "FALLING_CAUGHT",
+                animName = "GAME_OVER_DOWN",
                 alive = false,
                 character = uiState.selectedCharacter
             )
@@ -153,20 +175,20 @@ fun OnlineSessionCoordinator(
         }
     }
 
-    // Reset launch tracking when returning to menu or online hub
+    // Reset launch tracking and forfeit gracefully when exiting an online run
     LaunchedEffect(uiState.screen, uiState.isOnlineMatch) {
-        if (!uiState.isOnlineMatch && (uiState.screen == GameScreen.MAIN_MENU || uiState.screen == GameScreen.ONLINE_HUB)) {
+        if (!uiState.isOnlineMatch && (uiState.screen == GameScreen.MAIN_MENU || uiState.screen == GameScreen.ONLINE_HUB || uiState.screen == GameScreen.PLAYING)) {
             val prevMatch = currentMatch
             if (prevMatch != null && prevMatch.status == "RACING" && activeLaunchedMatchId == prevMatch.id) {
-                val sim = runnerViewModel.simulation
+                val snap = runnerViewModel.simulation.captureOnlineTickSnapshot()
                 onlineViewModel.pushTick(
                     match = prevMatch,
-                    lane = sim.playerLane,
-                    y = sim.playerY,
+                    lane = snap.lane,
+                    y = snap.y,
                     score = uiState.score,
                     distance = uiState.distanceMeters,
                     coins = uiState.runCoins,
-                    animName = "FALLING_CAUGHT",
+                    animName = "GAME_OVER_DOWN",
                     alive = false,
                     character = uiState.selectedCharacter
                 )
