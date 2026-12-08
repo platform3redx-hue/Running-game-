@@ -1,0 +1,230 @@
+rules_version = '2';
+service cloud.firestore {
+  match /databases/{database}/documents {
+    match /{document=**} {
+      allow read, write: if false;
+    }
+
+    function isValidId(id) {
+      return id is string && id.size() >= 1 && id.size() <= 128 && id.matches('^[a-zA-Z0-9_\\-]+$');
+    }
+
+    function incoming() {
+      return request.resource.data;
+    }
+
+    function existing() {
+      return resource.data;
+    }
+
+    function isSignedIn() {
+      return request.auth != null;
+    }
+
+    function isValidTimestamp(ts) {
+      return ts is timestamp && ts <= request.time;
+    }
+
+    function isValidUserProfile(data) {
+      return data.userId is string && data.userId.size() >= 1 && data.userId.size() <= 128 &&
+             data.gameUid is string && data.gameUid.size() >= 8 && data.gameUid.size() <= 16 &&
+             data.gameUid.matches('^[A-Z0-9]+$') &&
+             data.displayName is string && data.displayName.size() >= 1 && data.displayName.size() <= 30 &&
+             data.selectedCharacter is string && data.selectedCharacter.size() >= 1 && data.selectedCharacter.size() <= 32 &&
+             data.highScore is int && data.highScore >= 0 && data.highScore <= 100000000 &&
+             data.totalCoins is int && data.totalCoins >= 0 && data.totalCoins <= 100000000 &&
+             data.totalRuns is int && data.totalRuns >= 0 && data.totalRuns <= 1000000 &&
+             data.wins is int && data.wins >= 0 && data.wins <= 1000000 &&
+             isValidTimestamp(data.createdAt) &&
+             isValidTimestamp(data.updatedAt);
+    }
+
+    function isValidDirectoryEntry(data) {
+      return data.userId is string && data.userId.size() >= 1 && data.userId.size() <= 128 &&
+             data.gameUid is string && data.gameUid.size() >= 8 && data.gameUid.size() <= 16 &&
+             data.gameUid.matches('^[A-Z0-9]+$') &&
+             data.displayName is string && data.displayName.size() >= 1 && data.displayName.size() <= 30 &&
+             data.selectedCharacter is string && data.selectedCharacter.size() >= 1 && data.selectedCharacter.size() <= 32 &&
+             data.highScore is int && data.highScore >= 0 && data.highScore <= 100000000 &&
+             data.status in ['ONLINE', 'RACING', 'OFFLINE'] &&
+             isValidTimestamp(data.createdAt) &&
+             isValidTimestamp(data.updatedAt);
+    }
+
+    function isValidFriendRequest(data) {
+      return data.fromUid is string && data.fromUid.size() >= 1 && data.fromUid.size() <= 128 &&
+             data.toUid is string && data.toUid.size() >= 1 && data.toUid.size() <= 128 &&
+             data.fromUid != data.toUid &&
+             data.fromGameUid is string && data.fromGameUid.size() >= 8 && data.fromGameUid.size() <= 16 &&
+             data.toGameUid is string && data.toGameUid.size() >= 8 && data.toGameUid.size() <= 16 &&
+             data.fromName is string && data.fromName.size() >= 1 && data.fromName.size() <= 30 &&
+             data.toName is string && data.toName.size() >= 1 && data.toName.size() <= 30 &&
+             data.participants is list && data.participants.size() == 2 &&
+             data.participants[0] is string && data.participants[1] is string &&
+             (data.fromUid in data.participants) && (data.toUid in data.participants) &&
+             data.status in ['PENDING', 'ACCEPTED', 'DECLINED'] &&
+             isValidTimestamp(data.createdAt) &&
+             isValidTimestamp(data.updatedAt);
+    }
+
+    function isValidMatch(data) {
+      return data.hostUid is string && data.hostUid.size() >= 1 && data.hostUid.size() <= 128 &&
+             data.guestUid is string && data.guestUid.size() >= 1 && data.guestUid.size() <= 128 &&
+             data.hostUid != data.guestUid &&
+             data.hostName is string && data.hostName.size() >= 1 && data.hostName.size() <= 30 &&
+             data.guestName is string && data.guestName.size() >= 1 && data.guestName.size() <= 30 &&
+             data.participants is list && data.participants.size() == 2 &&
+             data.participants[0] is string && data.participants[1] is string &&
+             (data.hostUid in data.participants) && (data.guestUid in data.participants) &&
+             data.status in ['WAITING', 'RACING', 'FINISHED'] &&
+             data.seed is int && data.seed >= 0 &&
+             data.hostCharacter is string && data.hostCharacter.size() >= 1 && data.hostCharacter.size() <= 32 &&
+             data.guestCharacter is string && data.guestCharacter.size() >= 1 && data.guestCharacter.size() <= 32 &&
+             data.hostLane is int && data.hostLane >= -1 && data.hostLane <= 1 &&
+             data.hostY is number && data.hostY >= 0.0 && data.hostY <= 25.0 &&
+             data.hostScore is int && data.hostScore >= 0 && data.hostScore <= 100000000 &&
+             data.hostDistance is int && data.hostDistance >= 0 && data.hostDistance <= 10000000 &&
+             data.hostCoins is int && data.hostCoins >= 0 && data.hostCoins <= 1000000 &&
+             data.hostAnim is string && data.hostAnim.size() >= 1 && data.hostAnim.size() <= 24 &&
+             data.hostAlive is bool &&
+             data.guestLane is int && data.guestLane >= -1 && data.guestLane <= 1 &&
+             data.guestY is number && data.guestY >= 0.0 && data.guestY <= 25.0 &&
+             data.guestScore is int && data.guestScore >= 0 && data.guestScore <= 100000000 &&
+             data.guestDistance is int && data.guestDistance >= 0 && data.guestDistance <= 10000000 &&
+             data.guestCoins is int && data.guestCoins >= 0 && data.guestCoins <= 1000000 &&
+             data.guestAnim is string && data.guestAnim.size() >= 1 && data.guestAnim.size() <= 24 &&
+             data.guestAlive is bool &&
+             (!('winnerUid' in data) || data.winnerUid == null || (data.winnerUid is string && data.winnerUid.size() <= 128)) &&
+             isValidTimestamp(data.createdAt) &&
+             isValidTimestamp(data.updatedAt);
+    }
+
+    match /users/{userId} {
+      allow get: if isSignedIn() && isValidId(userId) && request.auth.uid == userId;
+      allow list: if false;
+      allow create: if isSignedIn() &&
+                       isValidId(userId) &&
+                       request.auth.uid == userId &&
+                       incoming().userId == request.auth.uid &&
+                       incoming().keys().hasAll(['userId', 'gameUid', 'displayName', 'selectedCharacter', 'highScore', 'totalCoins', 'totalRuns', 'wins', 'createdAt', 'updatedAt']) &&
+                       incoming().keys().hasOnly(['userId', 'gameUid', 'displayName', 'selectedCharacter', 'highScore', 'totalCoins', 'totalRuns', 'wins', 'createdAt', 'updatedAt']) &&
+                       isValidUserProfile(incoming());
+      allow update: if isSignedIn() &&
+                       isValidId(userId) &&
+                       isValidUserProfile(incoming()) &&
+                       request.auth.uid == userId &&
+                       incoming().userId == existing().userId &&
+                       incoming().gameUid == existing().gameUid &&
+                       incoming().createdAt == existing().createdAt &&
+                       incoming().diff(existing()).affectedKeys().hasOnly(['displayName', 'selectedCharacter', 'highScore', 'totalCoins', 'totalRuns', 'wins', 'updatedAt']);
+      allow delete: if isSignedIn() && isValidId(userId) && request.auth.uid == userId;
+    }
+
+    match /playerDirectory/{gameUid} {
+      allow get: if isSignedIn() && isValidId(gameUid);
+      allow list: if false;
+      allow create: if isSignedIn() &&
+                       isValidId(gameUid) &&
+                       incoming().userId == request.auth.uid &&
+                       incoming().gameUid == gameUid &&
+                       incoming().keys().hasAll(['userId', 'gameUid', 'displayName', 'selectedCharacter', 'highScore', 'status', 'createdAt', 'updatedAt']) &&
+                       incoming().keys().hasOnly(['userId', 'gameUid', 'displayName', 'selectedCharacter', 'highScore', 'status', 'createdAt', 'updatedAt']) &&
+                       isValidDirectoryEntry(incoming());
+      allow update: if isSignedIn() &&
+                       isValidId(gameUid) &&
+                       isValidDirectoryEntry(incoming()) &&
+                       existing().userId == request.auth.uid &&
+                       incoming().userId == existing().userId &&
+                       incoming().gameUid == existing().gameUid &&
+                       incoming().createdAt == existing().createdAt &&
+                       incoming().diff(existing()).affectedKeys().hasOnly(['displayName', 'selectedCharacter', 'highScore', 'status', 'updatedAt']);
+      allow delete: if isSignedIn() && isValidId(gameUid) && existing().userId == request.auth.uid;
+    }
+
+    match /friendRequests/{requestId} {
+      allow get: if isSignedIn() && isValidId(requestId) && (request.auth.uid in existing().participants);
+      allow list: if isSignedIn() && (request.auth.uid in resource.data.participants);
+      allow create: if isSignedIn() &&
+                       isValidId(requestId) &&
+                       isValidFriendRequest(incoming()) &&
+                       incoming().fromUid == request.auth.uid &&
+                       incoming().status == 'PENDING' &&
+                       incoming().keys().hasAll(['fromUid', 'toUid', 'fromGameUid', 'toGameUid', 'fromName', 'toName', 'participants', 'status', 'createdAt', 'updatedAt']) &&
+                       incoming().keys().hasOnly(['fromUid', 'toUid', 'fromGameUid', 'toGameUid', 'fromName', 'toName', 'participants', 'status', 'createdAt', 'updatedAt']) &&
+                       exists(/databases/$(database)/documents/playerDirectory/$(incoming().toGameUid)) &&
+                       get(/databases/$(database)/documents/playerDirectory/$(incoming().toGameUid)).data.userId == incoming().toUid;
+      allow update: if isSignedIn() &&
+                       isValidId(requestId) &&
+                       isValidFriendRequest(incoming()) &&
+                       (request.auth.uid in existing().participants) &&
+                       existing().status == 'PENDING' &&
+                       incoming().fromUid == existing().fromUid &&
+                       incoming().toUid == existing().toUid &&
+                       incoming().fromGameUid == existing().fromGameUid &&
+                       incoming().toGameUid == existing().toGameUid &&
+                       incoming().fromName == existing().fromName &&
+                       incoming().toName == existing().toName &&
+                       incoming().participants == existing().participants &&
+                       incoming().createdAt == existing().createdAt &&
+                       (
+                         (request.auth.uid == existing().toUid && incoming().status in ['ACCEPTED', 'DECLINED']) ||
+                         (request.auth.uid == existing().fromUid && incoming().status == 'DECLINED')
+                       ) &&
+                       incoming().diff(existing()).affectedKeys().hasOnly(['status', 'updatedAt']);
+      allow delete: if isSignedIn() && isValidId(requestId) && (request.auth.uid in existing().participants);
+    }
+
+    match /matches/{matchId} {
+      allow get: if isSignedIn() && isValidId(matchId) && (request.auth.uid in existing().participants);
+      allow list: if isSignedIn() && (request.auth.uid in resource.data.participants);
+      allow create: if isSignedIn() &&
+                       isValidId(matchId) &&
+                       isValidMatch(incoming()) &&
+                       incoming().hostUid == request.auth.uid &&
+                       incoming().status == 'WAITING' &&
+                       incoming().hostAlive == true &&
+                       incoming().guestAlive == true &&
+                       incoming().keys().hasAll(['hostUid', 'guestUid', 'hostName', 'guestName', 'participants', 'status', 'seed', 'hostCharacter', 'guestCharacter', 'hostLane', 'hostY', 'hostScore', 'hostDistance', 'hostCoins', 'hostAnim', 'hostAlive', 'guestLane', 'guestY', 'guestScore', 'guestDistance', 'guestCoins', 'guestAnim', 'guestAlive', 'createdAt', 'updatedAt']) &&
+                       incoming().keys().hasOnly(['hostUid', 'guestUid', 'hostName', 'guestName', 'participants', 'status', 'seed', 'hostCharacter', 'guestCharacter', 'hostLane', 'hostY', 'hostScore', 'hostDistance', 'hostCoins', 'hostAnim', 'hostAlive', 'guestLane', 'guestY', 'guestScore', 'guestDistance', 'guestCoins', 'guestAnim', 'guestAlive', 'winnerUid', 'createdAt', 'updatedAt']);
+      allow update: if isSignedIn() &&
+                       isValidId(matchId) &&
+                       isValidMatch(incoming()) &&
+                       (request.auth.uid in existing().participants) &&
+                       existing().status != 'FINISHED' &&
+                       incoming().hostUid == existing().hostUid &&
+                       incoming().guestUid == existing().guestUid &&
+                       incoming().participants == existing().participants &&
+                       incoming().seed == existing().seed &&
+                       incoming().createdAt == existing().createdAt &&
+                       (
+                         // Action: Guest accepts or either participant starts race
+                         (
+                           existing().status == 'WAITING' &&
+                           incoming().status == 'RACING' &&
+                           incoming().diff(existing()).affectedKeys().hasOnly(['status', 'guestCharacter', 'guestName', 'updatedAt'])
+                         ) ||
+                         // Action: Cancel waiting invite
+                         (
+                           existing().status == 'WAITING' &&
+                           incoming().status == 'FINISHED' &&
+                           incoming().diff(existing()).affectedKeys().hasOnly(['status', 'updatedAt'])
+                         ) ||
+                         // Action: Host pushes runner state tick
+                         (
+                           existing().status == 'RACING' &&
+                           request.auth.uid == existing().hostUid &&
+                           incoming().status in ['RACING', 'FINISHED'] &&
+                           incoming().diff(existing()).affectedKeys().hasOnly(['hostLane', 'hostY', 'hostScore', 'hostDistance', 'hostCoins', 'hostAnim', 'hostAlive', 'hostCharacter', 'status', 'winnerUid', 'updatedAt'])
+                         ) ||
+                         // Action: Guest pushes runner state tick
+                         (
+                           existing().status == 'RACING' &&
+                           request.auth.uid == existing().guestUid &&
+                           incoming().status in ['RACING', 'FINISHED'] &&
+                           incoming().diff(existing()).affectedKeys().hasOnly(['guestLane', 'guestY', 'guestScore', 'guestDistance', 'guestCoins', 'guestAnim', 'guestAlive', 'guestCharacter', 'status', 'winnerUid', 'updatedAt'])
+                         )
+                       );
+      allow delete: if isSignedIn() && isValidId(matchId) && (request.auth.uid in existing().participants);
+    }
+  }
+}

@@ -1,0 +1,6 @@
+{
+  "name": "Super Runner 3D",
+  "description": "A 10D+ Ultra Graphics 3D endless runner for 3GB+ RAM phones featuring 10 free runners (including Madara Uchiha, Gojo, Kakashi, and Itachi Uchiha), police & K9 chase, 6 power-ups, 7 worlds, unique Player UIDs, friend requests, and real-time 2-player online races.",
+  "requestFramePermissions": [],
+  "majorCapabilities": ["MAJOR_CAPABILITY_SERVER_SIDE_GEMINI_API"]
+}

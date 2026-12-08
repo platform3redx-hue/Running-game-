@@ -1,0 +1,260 @@
+{
+  "entities": {
+    "UserProfile": {
+      "title": "UserProfile",
+      "description": "Authenticated runner account stats and deterministic Game UID.",
+      "type": "object",
+      "properties": {
+        "userId": {
+          "type": "string",
+          "description": "Firebase Auth UID of the player."
+        },
+        "gameUid": {
+          "type": "string",
+          "description": "Unique uppercase alphanumeric Game UID shared for friend requests."
+        },
+        "displayName": {
+          "type": "string",
+          "description": "Player runner display name."
+        },
+        "selectedCharacter": {
+          "type": "string",
+          "description": "Selected RunnerCharacter enum name."
+        },
+        "highScore": {
+          "type": "integer",
+          "description": "Player's highest recorded endless run score."
+        },
+        "totalCoins": {
+          "type": "integer",
+          "description": "Cumulative coins collected."
+        },
+        "totalRuns": {
+          "type": "integer",
+          "description": "Total completed runs."
+        },
+        "wins": {
+          "type": "integer",
+          "description": "Total 2-player online race wins."
+        },
+        "createdAt": {
+          "type": "string",
+          "format": "date-time",
+          "description": "Server timestamp when profile was created (FieldValue.serverTimestamp())."
+        },
+        "updatedAt": {
+          "type": "string",
+          "format": "date-time",
+          "description": "Server timestamp when profile was last updated (FieldValue.serverTimestamp())."
+        }
+      },
+      "required": [
+        "userId",
+        "gameUid",
+        "displayName",
+        "selectedCharacter",
+        "highScore",
+        "totalCoins",
+        "totalRuns",
+        "wins",
+        "createdAt",
+        "updatedAt"
+      ]
+    },
+    "PlayerDirectoryEntry": {
+      "title": "PlayerDirectoryEntry",
+      "description": "Public-safe lookup card indexed by unique Game UID for adding friends without exposing PII.",
+      "type": "object",
+      "properties": {
+        "userId": {
+          "type": "string",
+          "description": "Owner Firebase Auth UID."
+        },
+        "gameUid": {
+          "type": "string",
+          "description": "Unique Game UID matching the document ID."
+        },
+        "displayName": {
+          "type": "string",
+          "description": "Runner display name."
+        },
+        "selectedCharacter": {
+          "type": "string",
+          "description": "Current equipped runner character."
+        },
+        "highScore": {
+          "type": "integer",
+          "description": "Best endless score."
+        },
+        "status": {
+          "type": "string",
+          "enum": ["ONLINE", "RACING", "OFFLINE"],
+          "description": "Online presence status."
+        },
+        "createdAt": {
+          "type": "string",
+          "format": "date-time",
+          "description": "Creation server timestamp."
+        },
+        "updatedAt": {
+          "type": "string",
+          "format": "date-time",
+          "description": "Last update server timestamp."
+        }
+      },
+      "required": [
+        "userId",
+        "gameUid",
+        "displayName",
+        "selectedCharacter",
+        "highScore",
+        "status",
+        "createdAt",
+        "updatedAt"
+      ]
+    },
+    "FriendRequest": {
+      "title": "FriendRequest",
+      "description": "Bidirectional friend request and active friendship link between two players.",
+      "type": "object",
+      "properties": {
+        "fromUid": {
+          "type": "string",
+          "description": "Sender Firebase Auth UID."
+        },
+        "toUid": {
+          "type": "string",
+          "description": "Recipient Firebase Auth UID."
+        },
+        "fromGameUid": {
+          "type": "string",
+          "description": "Sender Game UID."
+        },
+        "toGameUid": {
+          "type": "string",
+          "description": "Recipient Game UID."
+        },
+        "fromName": {
+          "type": "string",
+          "description": "Sender display name."
+        },
+        "toName": {
+          "type": "string",
+          "description": "Recipient display name."
+        },
+        "participants": {
+          "type": "array",
+          "description": "Two-element list [fromUid, toUid] used for scoped queries and security rules."
+        },
+        "status": {
+          "type": "string",
+          "enum": ["PENDING", "ACCEPTED", "DECLINED"],
+          "description": "Friend request state."
+        },
+        "createdAt": {
+          "type": "string",
+          "format": "date-time",
+          "description": "Creation server timestamp."
+        },
+        "updatedAt": {
+          "type": "string",
+          "format": "date-time",
+          "description": "Update server timestamp."
+        }
+      },
+      "required": [
+        "fromUid",
+        "toUid",
+        "fromGameUid",
+        "toGameUid",
+        "fromName",
+        "toName",
+        "participants",
+        "status",
+        "createdAt",
+        "updatedAt"
+      ]
+    },
+    "OnlineMatch": {
+      "title": "OnlineMatch",
+      "description": "Real-time 2-player online race session syncing lane, altitude, score, and animation state.",
+      "type": "object",
+      "properties": {
+        "hostUid": { "type": "string" },
+        "guestUid": { "type": "string" },
+        "hostName": { "type": "string" },
+        "guestName": { "type": "string" },
+        "participants": { "type": "array" },
+        "status": {
+          "type": "string",
+          "enum": ["WAITING", "RACING", "FINISHED"]
+        },
+        "seed": { "type": "integer" },
+        "hostCharacter": { "type": "string" },
+        "guestCharacter": { "type": "string" },
+        "hostLane": { "type": "integer" },
+        "hostY": { "type": "number" },
+        "hostScore": { "type": "integer" },
+        "hostDistance": { "type": "integer" },
+        "hostCoins": { "type": "integer" },
+        "hostAnim": { "type": "string" },
+        "hostAlive": { "type": "boolean" },
+        "guestLane": { "type": "integer" },
+        "guestY": { "type": "number" },
+        "guestScore": { "type": "integer" },
+        "guestDistance": { "type": "integer" },
+        "guestCoins": { "type": "integer" },
+        "guestAnim": { "type": "string" },
+        "guestAlive": { "type": "boolean" },
+        "winnerUid": { "type": "string" },
+        "createdAt": { "type": "string", "format": "date-time" },
+        "updatedAt": { "type": "string", "format": "date-time" }
+      },
+      "required": [
+        "hostUid",
+        "guestUid",
+        "hostName",
+        "guestName",
+        "participants",
+        "status",
+        "seed",
+        "hostCharacter",
+        "guestCharacter",
+        "hostLane",
+        "hostY",
+        "hostScore",
+        "hostDistance",
+        "hostCoins",
+        "hostAnim",
+        "hostAlive",
+        "guestLane",
+        "guestY",
+        "guestScore",
+        "guestDistance",
+        "guestCoins",
+        "guestAnim",
+        "guestAlive",
+        "createdAt",
+        "updatedAt"
+      ]
+    }
+  },
+  "firestore": {
+    "/users/{userId}": {
+      "schema": { "$ref": "#/entities/UserProfile" },
+      "description": "Owner-isolated player profile and stats."
+    },
+    "/playerDirectory/{gameUid}": {
+      "schema": { "$ref": "#/entities/PlayerDirectoryEntry" },
+      "description": "UID-indexed lookup directory for friend discovery."
+    },
+    "/friendRequests/{requestId}": {
+      "schema": { "$ref": "#/entities/FriendRequest" },
+      "description": "Friend invitations and accepted friendships between players."
+    },
+    "/matches/{matchId}": {
+      "schema": { "$ref": "#/entities/OnlineMatch" },
+      "description": "Real-time 2-player online race lobbies and live state sync."
+    }
+  }
+}
